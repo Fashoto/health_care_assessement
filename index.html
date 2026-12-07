@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lagos AYP Health Scorecard</title>
+<meta name="claude:search" content="Cover page for a Lagos State adolescent and young people health scorecard. Explains how the scorecard works, shows headline figures, and lists the data connectors it pulls from, with links to the public dashboard and admin sign-in.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script src="appearance.js"></script>
+<style>
+.top-bar{position:sticky;top:0;z-index:10;background:var(--surface);border-bottom:1px solid var(--line);zoom:var(--z)}
+.top-in{max-width:1180px;margin:0 auto;padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.logo b{display:flex;width:36px;height:36px;border-radius:10px;background:var(--accent);color:#fff;align-items:center;justify-content:center;font-size:13px;font-weight:800}
+.logo .t{font-weight:700;font-size:15px;line-height:1.2}.logo .s{font-size:12px;color:var(--accent-d)}
+.acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.lnk{font-size:14px;color:var(--ink2);text-decoration:none;padding:10px}
+.b{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:12px;font-size:14px;font-weight:600;text-decoration:none;border:1px solid var(--line2);background:var(--surface);color:var(--ink)}
+.b.dk{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wrap{zoom:var(--z);max-width:1080px;margin:0 auto;padding:0 20px}
+.hero,.blk{display:block}
+.hero{text-align:center;padding:72px 0 40px}
+.live{display:inline-flex;align-items:center;gap:10px;padding:6px 14px 6px 6px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;color:var(--ink2)}
+.live i{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.06em;padding:3px 9px;border-radius:999px;background:var(--poc-bg);color:var(--poc-ink)}
+.hero h1{font-size:clamp(34px,5.2vw,58px);line-height:1.06;letter-spacing:-.03em;margin:22px auto 18px;max-width:900px;text-wrap:balance}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero p{font-size:17px;line-height:1.65;color:var(--muted);max-width:720px;margin:0 auto}
+.hero p b{color:var(--ink)}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:28px 0 22px}
+.ticks{display:flex;gap:10px 24px;justify-content:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.ticks span::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--good);margin-right:8px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:34px 0 0}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;text-align:left}
+.stat .v{font-family:var(--head);font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}.stat .l{font-size:13px;color:var(--muted)}
+.blk{padding:56px 0 8px;text-align:center}
+.eye{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--blue-t);color:var(--blue-i)}
+.blk h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.02em;margin:12px 0 10px}
+.blk>p{color:var(--muted);max-width:640px;margin:0 auto;line-height:1.6}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:30px;text-align:center}
+.step{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:26px 22px;position:relative}
+.step .ic{width:52px;height:52px;border-radius:14px;background:var(--blue-t);color:var(--blue-i);display:inline-flex;align-items:center;justify-content:center;position:relative}
+.step .ic sup{position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.step h3{font-family:var(--font);font-size:16px;margin:16px 0 8px}.step p{font-size:14px;color:var(--muted);line-height:1.55;margin:0}
+.srcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:28px;text-align:left}
+.src{display:flex;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px}
+.src i{flex:none;width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-size:12px;font-weight:800}
+.src b{display:block;font-size:14px}.src span{font-size:12.5px;color:var(--muted)}
+.doms{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px;margin-top:28px;text-align:left}
+.dom{display:flex;align-items:center;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-decoration:none;color:var(--ink)}
+.dom:hover{border-color:var(--line2)}
+.dom .n{flex:none;width:30px;height:30px;border-radius:9px;background:var(--acc-t);color:var(--accent-d);font-weight:800;display:flex;align-items:center;justify-content:center}
+.dom .c{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+footer{zoom:var(--z);max-width:1080px;margin:56px auto 0;padding:24px 20px 40px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header class="top-bar"><div class="top-in">
+  <a class="logo" href="index.html"><b>AYP</b><span><span class="t" style="display:block">Lagos AYP Health Scorecard</span><span class="s">Adolescent &amp; young people's health · Lagos State</span></span></a>
+  <div class="acts"><a class="lnk" href="#how">How it works</a><a class="b" href="dashboard.html">Public dashboard</a><a class="b dk" href="admin.html">Sign in</a><span id="apSlot"></span></div>
+</div></header>
+
+<div class="wrap">
+  <section class="hero">
+    <span class="live"><i>PROOF OF CONCEPT</i>Adolescent &amp; young people's health · Lagos State · 20 LGAs</span>
+    <h1><em>One scorecard</em> for the health of every young person in Lagos.</h1>
+    <p>The <b>Lagos AYP Health Scorecard</b> tracks how well the state is meeting the health needs of adolescents and young people aged 10–24. It brings together figures from <b>DHIS2</b>, <b>NDARS</b>, <b>KoboToolbox</b>, <b>ODK</b> and programme spreadsheets, rates every indicator against agreed bands, and shows where each of the <b>20 LGAs</b> stands, so that planners can see which services need attention first.</p>
+    <div class="cta"><a class="b dk" href="dashboard.html">Open the dashboard →</a><a class="b" href="admin.html">Admin sign in</a></div>
+    <div class="ticks"><span id="t1"></span><span>Rated against agreed status bands</span><span>State and LGA views</span></div>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="blk" id="how">
+    <span class="eye">How it works</span>
+    <h2>From scattered reports to one scorecard.</h2>
+    <p>Collecting, calculating and rating happen behind the scenes, so managers can focus on the indicators and LGAs that are falling behind.</p>
+    <div class="steps">
+      <div class="step"><span class="ic"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18a4 4 0 0 1-.6-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 17.5 18z"/><path d="M12 11v6M9.5 14.5L12 17l2.5-2.5"/></svg><sup>1</sup></span>
+        <h3>Collect every source</h3><p>Numerators and denominators come in from DHIS2, NDARS, KoboToolbox, ODK and Excel templates, each mapped once in the admin console.</p></div>
+      <div class="step"><span class="ic"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8 7.5l3 8M16 7.5l-3 8"/></svg><sup>2</sup></span>
+        <h3>Calculate and rate</h3><p>Each indicator is recalculated as numerator ÷ denominator and rated on track, needs attention or off track. Values that look wrong (such as over 100%) are flagged for checking.</p></div>
+      <div class="step"><span class="ic"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg><sup>3</sup></span>
+        <h3>Act where it matters</h3><p>Drill from the state summary to each domain and LGA, open any card for its breakdown, and download the table as CSV or PDF for review meetings.</p></div>
+    </div>
+  </section>
+
+  <section class="blk">
+    <span class="eye">Six domains</span>
+    <h2>What the scorecard measures.</h2>
+    <p>Indicators are grouped into six domains, from health outcomes to the policies and laws behind them.</p>
+    <div class="doms" id="doms"></div>
+  </section>
+
+  <section class="blk">
+    <span class="eye">Where the data comes from</span>
+    <h2>Many sources. One version of the truth.</h2>
+    <p>Instead of chasing separate reports, the scorecard pulls each source into one view. Every value can be traced back to the platform and query it came from.</p>
+    <div class="srcs">
+      <div class="src"><i style="background:#1F6FB0">D2</i><div><b>DHIS2</b><span>National HMIS</span></div></div>
+      <div class="src"><i style="background:#6B3FD1">API</i><div><b>NDARS</b><span>HIV programme data</span></div></div>
+      <div class="src"><i style="background:#2E9E78">KB</i><div><b>Kobo Toolbox</b><span>Surveys</span></div></div>
+      <div class="src"><i style="background:#E0902B">OD</i><div><b>ODK Central</b><span>Facility assessments</span></div></div>
+      <div class="src"><i style="background:#2E7D8C">CC</i><div><b>CommCare</b><span>Household survey HQ</span></div></div>
+      <div class="src"><i style="background:#2F5DA8">SC</i><div><b>SurveyCTO</b><span>Survey API</span></div></div>
+      <div class="src"><i style="background:#0E7C6B">GS</i><div><b>Google Sheets</b><span>Spreadsheet sync</span></div></div>
+      <div class="src"><i style="background:#566176">XLS</i><div><b>Excel / CSV</b><span>Template upload</span></div></div>
+    </div>
+  </section>
+</div>
+<footer><span>Lagos AYP Health Scorecard · proof of concept · some figures are dummy data for demonstration</span><span><a href="dashboard.html" style="color:var(--accent-d)">Dashboard</a> · <a href="admin.html" style="color:var(--accent-d)">Admin</a></span></footer>
+
+<script src="data.js"></script>
+<script>
+{
+  const D = window.SCORECARD, I = D.indicators;
+  const c = s => I.filter(i => i.status === s).length, good = c('good'), fair = c('fair'), poor = c('poor'), rated = good + fair + poor;
+  const score = Math.round((good * 100 + fair * 50) / rated);
+  document.getElementById('apSlot').innerHTML = Appearance.button();
+  document.getElementById('t1').textContent = `${I.length} indicators across ${D.domains.length} domains`;
+  document.getElementById('stats').innerHTML = [[score + '/100', 'Scorecard score'], [I.length, 'Indicators'], [good, 'On track'], [fair, 'Need attention'], [poor, 'Off track'], [D.lgas.length, 'LGAs mapped']]
+    .map(([v, l]) => `<div class="stat"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+  document.getElementById('doms').innerHTML = D.domains.map((d, ix) => `<a class="dom" href="dashboard.html#${d.id}"><span class="n">${ix + 1}</span><span>${d.name}</span><span class="c">${I.filter(i => i.domain === d.id).length} indicators</span></a>`).join('');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AYP Scorecard Admin</title>
+<meta name="claude:search" content="Admin console for a health scorecard dashboard. Sign in, register data sources such as DHIS2, KoboToolbox, ODK Central, Excel or CSV uploads, Google Sheets and REST APIs, map each indicator's numerator and denominator to a source, test connections, run a sync and publish values to the dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script src="appearance.js"></script>
+<style>
+[hidden]{display:none!important}
+.login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
+.login form{width:min(420px,100%);background:var(--surface);color:var(--ink);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+label.f{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--ink2)}
+.in,select.in,textarea.in{min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);font:inherit;font-size:15px;color:var(--ink);width:100%}
+textarea.in{padding:10px 12px;min-height:90px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.in:focus{outline:3px solid var(--ins-line);border-color:var(--accent)}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line2);background:var(--surface);font-size:14px;font-weight:600;cursor:pointer;color:var(--ink);display:inline-flex;align-items:center;gap:8px;justify-content:center;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}.btn.pri:hover{background:var(--accent-d)}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;border-radius:10px}
+.btn.danger{color:var(--poor-i);border-color:var(--poor-t)}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.err{color:var(--poor-i);font-size:13px;min-height:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.pane[hidden]{display:none}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.badge{display:inline-block;white-space:nowrap;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;background:var(--ctx-t);color:var(--ctx-i)}
+.b-ok{background:var(--good-t);color:var(--good-i)}.b-bad{background:var(--poor-t);color:var(--poor-i)}.b-warn{background:var(--fair-t);color:var(--fair-i)}.b-new{background:var(--blue-t);color:var(--blue-i)}
+.typeico{display:inline-flex;width:30px;height:30px;border-radius:9px;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex:none}
+dialog{border:0;border-radius:20px;padding:0;background:var(--surface);color:var(--ink);font-family:var(--font);zoom:var(--z);width:min(640px,94vw);box-shadow:0 20px 60px rgba(15,23,42,.3)}
+dialog::backdrop{background:rgba(15,23,42,.45)}
+.dlg{padding:22px;display:flex;flex-direction:column;gap:14px;max-height:88vh;overflow:auto}
+.log{max-height:520px;overflow:auto;font-size:13px}
+.log div{padding:7px 0;border-bottom:1px solid var(--track);display:grid;grid-template-columns:150px 70px 1fr;gap:10px}
+pre.code{background:#0F172A;color:#E2E8F0;border-radius:14px;padding:14px;overflow:auto;max-height:420px;font-size:12.5px;margin:0}
+.drop{border:2px dashed var(--line2);border-radius:16px;padding:22px;text-align:center;color:var(--muted);font-size:14px}
+.drop.on{border-color:var(--accent);background:var(--ins-bg)}
+td .in{min-height:36px;font-size:13px;border-radius:9px}
+.csearch{display:flex;align-items:center;gap:12px;max-width:640px;min-height:52px;padding:0 16px;border:1px solid var(--ins-line);border-radius:16px;background:var(--surface);color:var(--muted)}
+.csearch input{flex:1;border:0;background:none;font:inherit;font-size:16px;color:var(--ink);min-height:48px}.csearch input:focus{outline:none}.csearch:focus-within{outline:3px solid var(--ins-line)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+.ccard{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 14px;border:1px solid var(--ins-line);border-radius:20px;background:var(--surface);cursor:pointer;text-align:center;transition:box-shadow .15s,transform .15s}
+.ccard:hover{box-shadow:var(--shadow2);transform:translateY(-2px)}
+.cico{width:64px;height:64px;border-radius:16px;border:1px solid var(--ins-line);display:flex;align-items:center;justify-content:center;margin-bottom:6px;background:var(--surface)}
+.cname{font-family:var(--head);font-weight:800;font-size:17px;color:var(--ink)}.cdesc{font-size:14px;color:var(--muted)}
+.cbadge{margin-top:8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:var(--ctx-t);color:var(--ctx-i)}
+.cbadge.ok{background:var(--good-t);color:var(--good-i)}.cbadge.beta{background:var(--blue-t);color:var(--blue-i)}.cbadge.srv{background:var(--fair-t);color:var(--fair-i)}
+.toast{position:fixed;bottom:20px;right:20px;background:#0F172A;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+</style>
+</head>
+<body>
+<div id="loginView" class="login" hidden>
+  <form id="loginForm" autocomplete="on">
+    <div style="display:flex;align-items:center;gap:12px"><div class="hicon" style="width:44px;height:44px;border-radius:13px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
+    <div style="flex:1"><h1 style="font-size:22px">Admin console</h1><div class="sub">Lagos AYP Health Scorecard</div></div><span id="apLogin"></span></div>
+    <label class="f">Username<input class="in" id="lu" name="username" autocomplete="username" required></label>
+    <label class="f">Password<input class="in" id="lp" name="password" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="lerr" role="alert"></div>
+    <button class="btn pri" type="submit">Sign in</button>
+    <a href="dashboard.html" style="font-size:13px;color:var(--accent-d);text-align:center">Back to dashboard</a>
+    <div class="notice" style="font-size:12px">Proof of concept: this sign-in runs in the browser only. Use a server-side login before real deployment.</div>
+  </form>
+</div>
+
+<div id="appView" class="shell" hidden>
+  <nav aria-label="Admin">
+    <div class="brand">AYP Scorecard</div><div class="brand-sub">Admin console · Lagos State</div>
+    <a class="nv" href="#overview" data-nav="overview"><span class="n">1</span><span>Overview</span></a>
+    <a class="nv" href="#sources" data-nav="sources"><span class="n">2</span><span>Data services</span></a>
+    <a class="nv" href="#mapping" data-nav="mapping"><span class="n">3</span><span>Indicator mapping</span></a>
+    <a class="nv" href="#import" data-nav="import"><span class="n">4</span><span>Import Excel / CSV</span></a>
+    <a class="nv" href="#sync" data-nav="sync"><span class="n">5</span><span>Sync &amp; publish</span></a>
+    <a class="nv" href="#api" data-nav="api"><span class="n">6</span><span>Data API</span></a>
+    <a class="nv" href="#log" data-nav="log"><span class="n">7</span><span>Activity log</span></a>
+    <a class="nv" href="#settings" data-nav="settings"><span class="n">8</span><span>Settings</span></a>
+    <div class="nav-sep">Go to</div>
+    <a class="nv" href="dashboard.html"><span class="n">←</span><span>Dashboard</span></a><a class="nv" href="index.html"><span class="n">⌂</span><span>Home</span></a>
+    <div class="nav-foot"><span id="who"></span><br><button class="btn sm" id="signout" style="margin-top:8px;background:transparent;color:var(--nav-ink);border-color:rgba(255,255,255,.25)">Sign out</button></div>
+  </nav>
+  <main id="main"></main>
+</div>
+
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script src="data.js"></script>
+<script>
+{
+/* ---------------- auth (client-side, proof of concept) ---------------- */
+const CRED_SHA256 = 'f6933e7a1828aa78b39e28640fc814cb87d27fb5f3ed7e9d5bebe1e4ae4676fc'; // sha256("usertest:admintestpp")
+const SESSION_HOURS = 8;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function sha256(t){
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+const session = () => { try { const s = JSON.parse(sessionStorage.getItem('ayp.session')); return s && s.exp > Date.now() ? s : null; } catch (e) { return null; } };
+
+/* ---------------- storage ---------------- */
+const store = {
+  get(k, d){ try { const v = localStorage.getItem('ayp.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v){ try { localStorage.setItem('ayp.' + k, JSON.stringify(v)); } catch (e) { toast('Could not save: browser storage is unavailable or full.'); } },
+};
+const D = window.SCORECARD, IND = D.indicators, DOMS = D.domains;
+const domNo = id => DOMS.findIndex(d => d.id === id) + 1;
+function log(level, msg){ const l = store.get('log', []); l.unshift({at:Date.now(), level, msg}); store.set('log', l.slice(0, 500)); }
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 4200); }
+const fmtN = n => n == null || n === '' ? '—' : Number(n).toLocaleString('en-GB', {maximumFractionDigits: 2});
+const fmtT = t => t ? new Date(t).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—';
+const uid = () => Math.random().toString(36).slice(2, 10);
+
+/* ---------------- source types ---------------- */
+const TYPES = {
+  dhis2: {label:'DHIS2', color:'#1F6FB0', short:'D2', urlHint:'https://dhis2.example.org', auths:['basic','pat'],
+          q:'Data element or indicator UID (several: UID1;UID2 are summed)', qEx:'fbfJHSPpUQD'},
+  kobo:  {label:'KoboToolbox', color:'#2E9E78', short:'KB', urlHint:'https://kf.kobotoolbox.org', auths:['token'],
+          q:'Asset UID, optionally | then a filter as JSON. Returns the submission count', qEx:'aBcD123xyz|{"lga":"ikeja"}'},
+  odk:   {label:'ODK Central', color:'#E0902B', short:'OD', urlHint:'https://central.example.org', auths:['basic'],
+          q:'projectId/xmlFormId, optionally | then an OData $filter. Returns the submission count', qEx:'3/yfc_assessment|age ge 10 and age le 24'},
+  rest:  {label:'REST API (JSON)', color:'#6B3FD1', short:'API', urlHint:'https://api.example.org', auths:['none','bearer','header'],
+          q:'Path after the base URL, | then the dot path to the number in the JSON', qEx:'/v1/hiv/summary|data.adolescent.positive'},
+  gsheet:{label:'Google Sheets (CSV)', color:'#0E7C6B', short:'GS', urlHint:'https://docs.google.com/spreadsheets/d/…/pub?output=csv', auths:['none'],
+          q:'indicator_id. The sheet uses the import template columns', qEx:'d1-3'},
+  commcare:{label:'CommCare', color:'#2E7D8C', short:'CC', urlHint:'https://www.commcarehq.org', auths:['apikey'],
+          q:'Project space, optionally | then a form xmlns. Returns the form count', qEx:'lagos-ayp|http://openrosa.org/formdesigner/ABC123'},
+  surveycto:{label:'SurveyCTO', color:'#2F5DA8', short:'SC', urlHint:'https://yourserver.surveycto.com', auths:['basic'],
+          q:'Form ID. Returns the number of submissions', qEx:'ayp_wellbeing_2025'},
+  gdrive:{label:'Google Drive', color:'#4285F4', short:'GD', urlHint:'https://www.googleapis.com/drive/v3', auths:['bearer'], server:true,
+          q:'File ID of a template-format sheet (server connector required)', qEx:'1AbCdEfGh…'},
+  databricks:{label:'Databricks', color:'#E8432E', short:'DB', urlHint:'https://adb-123.azuredatabricks.net', auths:['bearer'], server:true,
+          q:'SQL returning one number (server connector required)', qEx:'SELECT count(*) FROM ayp.visits'},
+  file:  {label:'Excel / CSV upload', color:'#566176', short:'XLS', urlHint:'', auths:['none'],
+          q:'indicator_id from the uploaded template', qEx:'d1-3'},
+};
+const AUTH_LABEL = {none:'No authentication', basic:'Username + password (Basic)', pat:'Personal access token', token:'API token', bearer:'Bearer token', header:'Custom header', apikey:'Username + API key'};
+
+/* ---------------- seed (first run) ---------------- */
+function seed(){
+  if (store.get('seeded', false)) return;
+  const wb = {id:'src-workbook', type:'file', name:'YAH scorecard workbook', url:'', auth:{kind:'none'}, status:'ok', lastTest:Date.now(),
+              msg:'Loaded from the build (sheets DOM 1–DOM 6).', note:'Built-in'};
+  const examples = [
+    {id:'src-dhis2', type:'dhis2', name:'Lagos DHIS2 (example)', url:'https://dhis2.example.org', auth:{kind:'pat'}, note:'Example: replace with your instance'},
+    {id:'src-ndars', type:'rest', name:'NDARS HIV data (example)', url:'https://api.example.org', auth:{kind:'bearer'}, note:'Example: replace with your instance'},
+    {id:'src-kobo', type:'kobo', name:'AYP well-being survey (example)', url:'https://kf.kobotoolbox.org', auth:{kind:'token'}, note:'Example: add your token'},
+    {id:'src-odk', type:'odk', name:'Youth-friendly centre assessment (example)', url:'https://central.example.org', auth:{kind:'basic'}, note:'Example: replace with your instance'},
+  ].map(s => ({...s, status:'new', lastTest:null, msg:'Not tested yet.'}));
+  store.set('sources', [wb, ...examples]);
+  const rows = {};
+  IND.forEach(i => { if (!i.dummy && i.num != null && i.den != null) rows[i.id] = {num:i.num, den:i.den}; });
+  store.set('uploads', {'src-workbook': {file:D.source, at:Date.now(), rows}});
+  const maps = {};
+  IND.forEach(i => maps[i.id] = {num:{src:'src-workbook', q:i.id}, den:{src:'src-workbook', q:i.id}});
+  store.set('mappings', maps);
+  store.set('settings', {period:D.period, ou:'', timeout:15});
+  store.set('seeded', true);
+  log('info', 'Admin console initialised: workbook source, example connections and default mappings created.');
+}
+
+/* ---------------- connectors ---------------- */
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+function headersFor(src){
+  const a = src.auth || {}, h = {Accept:'application/json'};
+  if (a.kind === 'basic') h.Authorization = 'Basic ' + b64((a.user || '') + ':' + (a.secret || ''));
+  if (a.kind === 'pat') h.Authorization = 'ApiToken ' + (a.secret || '');
+  if (a.kind === 'token') h.Authorization = 'Token ' + (a.secret || '');
+  if (a.kind === 'bearer') h.Authorization = 'Bearer ' + (a.secret || '');
+  if (a.kind === 'header' && a.user) h[a.user] = a.secret || '';
+  if (a.kind === 'apikey') h.Authorization = 'ApiKey ' + (a.user || '') + ':' + (a.secret || '');
+  return h;
+}
+const base = src => (src.url || '').replace(/\/+$/, '');
+async function call(src, url, asText){
+  const st = store.get('settings', {}), ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), (st.timeout || 15) * 1000);
+  let r;
+  try { r = await fetch(url, {headers: asText ? {} : headersFor(src), signal:ctl.signal}); }
+  catch (e) {
+    throw new Error(e.name === 'AbortError' ? 'Timed out.' : 'Could not reach the API from the browser (network error or blocked by CORS). Run this connector from a server, or ask the platform admin to allow this origin.');
+  } finally { clearTimeout(tm); }
+  if (r.status === 401 || r.status === 403) throw new Error(`Authentication failed (HTTP ${r.status}). Check the credentials.`);
+  if (!r.ok) throw new Error(`HTTP ${r.status} from ${new URL(url).host}.`);
+  return asText ? r.text() : r.json();
+}
+const dig = (o, path) => path.split('.').filter(Boolean).reduce((a, k) => a == null ? a : a[k], o);
+function parseCSV(t){
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < t.length; i++){
+    const c = t[i];
+    if (q){ if (c === '"' && t[i+1] === '"'){ cur += '"'; i++; } else if (c === '"') q = false; else cur += c; }
+    else if (c === '"') q = true; else if (c === ','){ row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r'){ if (c === '\r' && t[i+1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur !== '' || row.length){ row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim() !== ''));
+}
+function templateRows(table){
+  const h = table[0].map(x => String(x).trim().toLowerCase());
+  const ci = h.indexOf('indicator_id'), cn = h.indexOf('numerator'), cd = h.indexOf('denominator');
+  if (ci < 0 || cn < 0 || cd < 0) throw new Error('Columns indicator_id, numerator and denominator are required.');
+  const out = {}, bad = [];
+  table.slice(1).forEach((r, ix) => {
+    const id = String(r[ci] ?? '').trim(); if (!id) return;
+    const n = r[cn] === '' || r[cn] == null ? null : Number(String(r[cn]).replace(/,/g, ''));
+    const d = r[cd] === '' || r[cd] == null ? null : Number(String(r[cd]).replace(/,/g, ''));
+    if (!IND.find(i => i.id === id)) bad.push(`row ${ix + 2}: unknown indicator_id “${id}”`);
+    else if ((n != null && isNaN(n)) || (d != null && isNaN(d))) bad.push(`row ${ix + 2}: numerator/denominator is not a number`);
+    else out[id] = {num:n, den:d};
+  });
+  return {rows:out, bad};
+}
+const CONNECT = {
+  async test(src){
+    const b = base(src);
+    if (src.type === 'file') return 'Upload source: no connection needed.';
+    if (!/^https?:\/\//.test(b)) throw new Error('Enter a base URL starting with https://');
+    if (src.type === 'dhis2'){ const j = await call(src, b + '/api/system/info'); return `Connected to DHIS2 ${j.version || ''}${j.systemName ? ' · ' + j.systemName : ''}.`; }
+    if (src.type === 'kobo'){ const j = await call(src, b + '/api/v2/assets/?format=json&limit=1'); return `Connected to KoboToolbox: ${j.count ?? 0} assets visible.`; }
+    if (src.type === 'odk'){ const j = await call(src, b + '/v1/users/current'); return `Connected to ODK Central as ${j.displayName || j.email || 'user'}.`; }
+    if (src.type === 'gsheet'){ const t = await call(src, src.url, true); const r = templateRows(parseCSV(t)); return `Sheet read: ${Object.keys(r.rows).length} indicator rows.`; }
+    if (src.type === 'rest'){ await call(src, b); return 'Base URL responded.'; }
+    if (TYPES[src.type].server) throw new Error(`${TYPES[src.type].label} needs the server-side connector (service-account or SQL credentials cannot run in a browser).`);
+    if (src.type === 'commcare'){ await call(src, b + '/api/v0.5/identity/'); return 'Connected to CommCare HQ.'; }
+    if (src.type === 'surveycto'){ await call(src, b + '/api/v2/forms/ids'); return 'Connected to SurveyCTO.'; }
+  },
+  async value(src, q, side){
+    const st = store.get('settings', {}), b = base(src);
+    if (src.type === 'file'){
+      const u = store.get('uploads', {})[src.id]; const r = u && u.rows[q.trim()];
+      if (!r) throw new Error(`No row for “${q}” in the uploaded file.`);
+      const v = r[side === 'den' ? 'den' : 'num']; if (v == null) throw new Error(`Empty ${side === 'den' ? 'denominator' : 'numerator'} for ${q}.`); return v;
+    }
+    if (src.type === 'gsheet'){
+      const r = templateRows(parseCSV(await call(src, src.url, true))).rows[q.trim()];
+      if (!r) throw new Error(`No row for “${q}” in the sheet.`); return r[side === 'den' ? 'den' : 'num'];
+    }
+    const [p1, p2] = q.split('|').map(s => s && s.trim());
+    if (src.type === 'dhis2'){
+      if (!st.ou) throw new Error('Set the DHIS2 org unit UID for Lagos State in Settings.');
+      const u = `${b}/api/analytics.json?dimension=dx:${encodeURIComponent(p1)}&dimension=pe:${encodeURIComponent(st.period || D.period)}&filter=ou:${encodeURIComponent(st.ou)}&skipMeta=true`;
+      const j = await call(src, u); if (!j.rows || !j.rows.length) throw new Error('DHIS2 returned no data for this period.');
+      return j.rows.reduce((a, r) => a + Number(r[r.length - 1]), 0);
+    }
+    if (src.type === 'kobo'){
+      const u = `${b}/api/v2/assets/${encodeURIComponent(p1)}/data/?format=json&limit=1${p2 ? '&query=' + encodeURIComponent(p2) : ''}`;
+      const j = await call(src, u); if (typeof j.count !== 'number') throw new Error('Unexpected Kobo response.'); return j.count;
+    }
+    if (src.type === 'odk'){
+      const [pid, form] = (p1 || '').split('/'); if (!pid || !form) throw new Error('Use projectId/xmlFormId.');
+      const u = `${b}/v1/projects/${encodeURIComponent(pid)}/forms/${encodeURIComponent(form)}.svc/Submissions?%24top=0&%24count=true${p2 ? '&%24filter=' + encodeURIComponent(p2) : ''}`;
+      const j = await call(src, u); if (typeof j['@odata.count'] !== 'number') throw new Error('Unexpected ODK Central response.'); return j['@odata.count'];
+    }
+    if (TYPES[src.type].server) throw new Error(`${TYPES[src.type].label} needs the server-side connector.`);
+    if (src.type === 'commcare'){
+      const j = await call(src, `${b}/a/${encodeURIComponent(p1)}/api/v0.5/form/?limit=1${p2 ? '&xmlns=' + encodeURIComponent(p2) : ''}`);
+      if (!j.meta || typeof j.meta.total_count !== 'number') throw new Error('Unexpected CommCare response.'); return j.meta.total_count;
+    }
+    if (src.type === 'surveycto'){
+      const j = await call(src, `${b}/api/v2/forms/data/wide/json/${encodeURIComponent(p1)}?date=0`);
+      if (!Array.isArray(j)) throw new Error('Unexpected SurveyCTO response.'); return j.length;
+    }
+    if (src.type === 'rest'){
+      const j = await call(src, b + (p1 && p1.startsWith('/') ? p1 : '/' + (p1 || '')));
+      const v = Number(dig(j, p2 || '')); if (isNaN(v)) throw new Error(`No number at “${p2}”.`); return v;
+    }
+  },
+};
+async function resolveSide(m, side){
+  if (!m) throw new Error('Not mapped.');
+  if (m.src === 'fixed'){ const v = Number(m.q); if (isNaN(v)) throw new Error('Fixed value is not a number.'); return v; }
+  const src = store.get('sources', []).find(s => s.id === m.src); if (!src) throw new Error('Source no longer exists.');
+  if (!m.q) throw new Error('Query is empty.');
+  return CONNECT.value(src, m.q, side);
+}
+
+/* ---------------- shared UI ---------------- */
+const head = (title, sub) => `<header class="top"><div class="hl"><div><h1>${title}</h1><div class="sub">${sub}</div></div></div><div class="hr">${Appearance.button()}</div></header>`;
+const CICON = (() => { const sv = p => `<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`; return {
+  commcare:sv('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><circle cx="12" cy="12" r="2.5"/><path d="M8 19c.5-2 2-3 4-3s3.5 1 4 3"/>'),
+  kobo:sv('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 11h.01M12 11h4M9 15h.01M12 15h4"/>'),
+  odk:sv('<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'),
+  dhis2:sv('<path d="M6 20V12M12 20V5M18 20v-9"/>'),
+  surveycto:sv('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9zM9 13l2 2 4-4"/>'),
+  gsheet:sv('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8M12 11v8"/>'),
+  gdrive:sv('<path d="M8 3h8l6 11-4 7H6l-4-7z"/><path d="M8 3l6 11H2M16 3l-6 11 4 7"/>'),
+  databricks:sv('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5M3 16l9 5 9-5"/>'),
+  rest:sv('<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>'),
+  file:sv('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3-3 3 3"/>'),
+  search:'<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>'}; })();
+document.addEventListener('input', e => { if (e.target.id !== 'csearch') return; PANES.q = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#csearch'); i.focus(); i.setSelectionRange(pos, pos); });
+const typeIco = t => `<span class="typeico" style="background:${TYPES[t].color}">${TYPES[t].short}</span>`;
+const stBadge = s => s === 'ok' ? '<span class="badge b-ok">Connected</span>' : s === 'error' ? '<span class="badge b-bad">Error</span>' : '<span class="badge b-new">Not tested</span>';
+const kpi = (l, v, s, c) => `<div class="card"><span class="stripe" style="background:${c}"></span><span class="kt"><span>${l}</span></span><div class="kv">${v}</div><div class="ks">${s}</div></div>`;
+const secNote = `<div class="notice poc"><b>Proof of concept</b> · settings, credentials and published values are saved in this browser only (localStorage), not on a server. Many platforms block direct browser calls (CORS), so production needs a small server-side connector that holds the credentials and runs the sync.</div>`;
+
+/* ---------------- panes ---------------- */
+const PANES = {
+  overview(){
+    const src = store.get('sources', []), maps = store.get('mappings', {}), pub = store.get('published', {}), lg = store.get('log', []);
+    const mapped = IND.filter(i => maps[i.id] && maps[i.id].num && maps[i.id].num.q && maps[i.id].den && maps[i.id].den.q).length;
+    const lastSync = store.get('lastSync', null);
+    const bySrc = {}; Object.values(maps).forEach(m => [m.num, m.den].forEach(x => { if (x && x.src) bySrc[x.src] = (bySrc[x.src] || 0) + 1; }));
+    return `${head('Overview', 'Data sources, indicator mapping and publishing for the Lagos AYP scorecard')}${secNote}
+    <div class="grid g-kpi">
+      ${kpi('Data sources', src.length, `${src.filter(s => s.status === 'ok').length} connected · ${src.filter(s => s.status === 'error').length} with errors`, '#3B8FD4')}
+      ${kpi('Indicators mapped', `${mapped}/${IND.length}`, 'numerator and denominator both set', '#2E9E78')}
+      ${kpi('Published values', Object.keys(pub).length, 'overriding the build figures on the dashboard', '#8B5CF6')}
+      ${kpi('Last sync', lastSync ? fmtT(lastSync.at).split(',')[0] : 'Never', lastSync ? `${lastSync.ok} ok · ${lastSync.fail} failed` : 'Run a sync from “Sync & publish”', '#E0902B')}
+    </div>
+    <section><div class="sh"><div><h2>Source health</h2><div class="sub">Status from the last connection test.</div></div><a class="btn" href="#sources">Manage sources</a></div>
+    <div class="tblwrap"><table><thead><tr><th>Source</th><th>Type</th><th>Status</th><th class="r">Mapped fields</th><th>Last test</th><th>Message</th></tr></thead><tbody>
+    ${src.map(s => `<tr><td style="font-weight:600">${esc(s.name)}</td><td><span class="row" style="gap:8px">${typeIco(s.type)}${TYPES[s.type].label}</span></td><td>${stBadge(s.status)}</td><td class="r">${bySrc[s.id] || 0}</td><td>${fmtT(s.lastTest)}</td><td class="sm">${esc(s.msg)}</td></tr>`).join('')}
+    </tbody></table></div></section>
+    <section><div class="sh"><div><h2>Recent activity</h2></div><a class="btn" href="#log">Full log</a></div>
+    <div class="panel log">${lg.slice(0, 6).map(logRow).join('') || '<span class="sub">No activity yet.</span>'}</div></section>`;
+  },
+  sources(){
+    const src = store.get('sources', []);
+    const CAT = [['commcare','Household survey HQ'],['kobo','KoboToolbox API'],['odk','ODK Central OData'],['dhis2','National HMIS'],['surveycto','SurveyCTO API'],['gsheet','Spreadsheet sync'],['gdrive','Service account'],['databricks','Lakehouse SQL'],['rest','Generic API / webhook'],['file','Excel / CSV upload']];
+    const q = (PANES.q || '').toLowerCase();
+    const cards = CAT.filter(([t, d]) => !q || (TYPES[t].label + ' ' + d).toLowerCase().includes(q)).map(([t, d]) => {
+      const mine = src.filter(x => x.type === t), ok = mine.some(x => x.status === 'ok');
+      const badge = ok ? '<span class="cbadge ok">Connected</span>' : mine.length ? `<span class="cbadge">${mine.length} added</span>` : TYPES[t].server ? '<span class="cbadge srv">Needs server</span>' : '<span class="cbadge beta">Beta</span>';
+      return `<button class="ccard" data-act="src-new" data-type="${t}" aria-label="Connect ${TYPES[t].label}"><span class="cico" style="color:${TYPES[t].color}">${CICON[t] || ''}</span><span class="cname">${TYPES[t].label === 'KoboToolbox' ? 'Kobo Toolbox' : TYPES[t].label === 'REST API (JSON)' ? 'REST / Webhook' : TYPES[t].label === 'Google Sheets (CSV)' ? 'Google Sheets' : TYPES[t].label}</span><span class="cdesc">${d}</span>${badge}</button>`; }).join('');
+    return `${head('Data Services', 'Browse available connectors and connect a new source to this project')}
+    <label class="csearch">${CICON.search}<input id="csearch" type="search" placeholder="Search for a connector…" value="${esc(PANES.q || '')}" aria-label="Search connectors"></label>
+    <div class="cgrid">${cards || '<span class="sub">No connector matches.</span>'}</div>
+    <div class="sh" style="margin-top:8px"><div><h2>Your connections</h2><div class="sub">${src.length} configured for this project</div></div></div>
+    <div class="row"><button class="btn pri" data-act="src-new">+ Add data source</button><button class="btn" data-act="src-testall">Test all connections</button></div>
+    <div class="grid g-card">${src.map(s => `<article class="card"><span class="stripe" style="background:${TYPES[s.type].color}"></span>
+      <div class="kt"><span class="row" style="gap:10px;flex-wrap:nowrap">${typeIco(s.type)}<span>${esc(s.name)}<br><span class="sub" style="font-weight:500">${TYPES[s.type].label}</span></span></span>${stBadge(s.status)}</div>
+      <div class="band" style="margin-top:12px">${s.url ? `<b>URL</b> · <span class="mono">${esc(s.url)}</span><br>` : ''}<b>Auth</b> · ${AUTH_LABEL[(s.auth || {}).kind || 'none']}${(s.auth || {}).secret ? ' · saved' : ''}<br><b>Last test</b> · ${fmtT(s.lastTest)}${s.note ? `<br><b>Note</b> · ${esc(s.note)}` : ''}</div>
+      <div class="ks" style="margin-top:8px">${esc(s.msg)}</div>
+      <div class="row" style="margin-top:12px"><button class="btn sm" data-act="src-test" data-id="${s.id}">Test</button><button class="btn sm" data-act="src-edit" data-id="${s.id}">Edit</button>${s.id !== 'src-workbook' ? `<button class="btn sm danger" data-act="src-del" data-id="${s.id}">Remove</button>` : ''}</div></article>`).join('')}</div>`;
+  },
+  mapping(){
+    const src = store.get('sources', []), maps = store.get('mappings', {});
+    const opt = (sel, fixedOk) => `<option value="">Not mapped</option>${src.map(s => `<option value="${s.id}"${sel === s.id ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}${fixedOk ? `<option value="fixed"${sel === 'fixed' ? ' selected' : ''}>Fixed number</option>` : ''}`;
+    const hint = id => { const s = src.find(x => x.id === id); return id === 'fixed' ? 'e.g. 9736262' : s ? TYPES[s.type].qEx : ''; };
+    let last = null, rows = '';
+    IND.forEach(i => {
+      const m = maps[i.id] || {num:{}, den:{}};
+      if (i.domain !== last){ last = i.domain; rows += `<tr class="grp"><td colspan="4">Domain ${domNo(i.domain)} · ${esc(DOMS.find(d => d.id === i.domain).name)}</td></tr>`; }
+      const side = k => `<div style="display:grid;gap:6px"><select class="in" data-map="${i.id}" data-side="${k}" data-f="src" aria-label="${k === 'num' ? 'Numerator' : 'Denominator'} source for ${esc(i.name)}">${opt(m[k] && m[k].src, true)}</select>
+        <input class="in mono" data-map="${i.id}" data-side="${k}" data-f="q" value="${esc(m[k] && m[k].q)}" placeholder="${esc(hint(m[k] && m[k].src))}" aria-label="${k === 'num' ? 'Numerator' : 'Denominator'} query"></div>`;
+      rows += `<tr><td style="min-width:220px"><b>${esc(i.name)}</b><div class="sm mono">${i.id}</div><div class="sm">N: ${esc(i.numLabel)}<br>D: ${esc(i.denLabel)}</div></td><td style="min-width:240px">${side('num')}</td><td style="min-width:240px">${side('den')}</td>
+        <td><button class="btn sm" data-act="map-try" data-id="${i.id}">Try</button><div class="sm" id="try-${i.id}" style="margin-top:6px;max-width:220px"></div></td></tr>`;
+    });
+    return `${head('Indicator mapping', 'Where each numerator and denominator comes from. Changes save automatically.')}
+    <div class="panel" style="font-size:13px;line-height:1.6"><b>Query format by source type</b><br>${Object.values(TYPES).map(t => `<span style="display:inline-flex;gap:6px;align-items:center;margin-right:14px">${typeIco(Object.keys(TYPES).find(k => TYPES[k] === t))}<span><b>${t.label}</b>: ${esc(t.q)} <span class="mono" style="color:var(--muted)">${esc(t.qEx)}</span></span></span>`).join('<br>')}</div>
+    <div class="tblwrap"><table><thead><tr><th>Indicator</th><th>Numerator source · query</th><th>Denominator source · query</th><th>Test</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  },
+  import(){
+    const up = store.get('uploads', {}), src = store.get('sources', []).filter(s => s.type === 'file');
+    return `${head('Import Excel / CSV', 'Upload values using the template, then publish them from “Sync & publish”')}
+    <div class="panel" style="display:flex;flex-direction:column;gap:14px">
+      <div class="row"><label class="f" style="min-width:260px;flex:1">Load into source<select class="in" id="impSrc">${src.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}<option value="__new">+ New upload source…</option></select></label>
+      <button class="btn" data-act="tpl" style="align-self:flex-end">Download template (CSV)</button></div>
+      <div class="drop" id="drop"><b>Drop an .xlsx, .xls or .csv file here</b><br>or <label style="color:var(--accent-d);font-weight:600;cursor:pointer;text-decoration:underline">choose a file<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label><br><span style="font-size:12px">Columns: indicator_id, numerator, denominator. Other columns are ignored.</span></div>
+      <div id="impPreview"></div></div>
+    <section><div class="sh"><div><h2>Uploaded files</h2></div></div><div class="tblwrap"><table><thead><tr><th>Source</th><th>File</th><th>Loaded</th><th class="r">Indicator rows</th></tr></thead><tbody>
+    ${Object.entries(up).map(([k, u]) => `<tr><td>${esc((store.get('sources', []).find(s => s.id === k) || {}).name || k)}</td><td class="mono">${esc(u.file)}</td><td>${fmtT(u.at)}</td><td class="r">${Object.keys(u.rows).length}</td></tr>`).join('') || '<tr><td colspan="4" class="sub">None yet.</td></tr>'}
+    </tbody></table></div></section>`;
+  },
+  sync(){
+    const res = store.get('staged', null), pub = store.get('published', {});
+    return `${head('Sync & publish', 'Pull every mapped indicator from its sources, review the values, then publish them to the dashboard')}${secNote}
+    <div class="row"><button class="btn pri" data-act="sync-run">Run sync now</button>${res ? `<button class="btn" data-act="pub-sel">Publish selected</button>` : ''}${Object.keys(pub).length ? `<button class="btn danger" data-act="pub-clear">Unpublish all (${Object.keys(pub).length})</button>` : ''}<span class="sub" id="syncStat">${res ? `Last run ${fmtT(res.at)}` : 'Not run yet.'}</span></div>
+    ${res ? `<div class="tblwrap"><table><thead><tr><th><input type="checkbox" id="selAll" aria-label="Select all ok rows" checked></th><th>Indicator</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th class="r">Dashboard now</th><th>Result</th></tr></thead><tbody>
+    ${res.rows.map(r => { const i = IND.find(x => x.id === r.id), cur = pub[r.id] ? pub[r.id].num / pub[r.id].den * 100 : i.pct;
+      return `<tr><td>${r.ok ? `<input type="checkbox" data-pub="${r.id}" checked aria-label="Publish ${esc(i.name)}">` : ''}</td><td><b>${esc(i.name)}</b><div class="sm">${esc(r.srcName || '')}</div></td><td class="r">${fmtN(r.num)}</td><td class="r">${fmtN(r.den)}</td>
+      <td class="r" style="font-weight:700">${r.ok ? (r.num / r.den * 100).toFixed(2) + '%' : '—'}</td><td class="r">${cur == null ? '—' : cur.toFixed(2) + '%'}${pub[r.id] ? '<div class="sm">published</div>' : i.dummy ? '<div class="sm">dummy</div>' : ''}</td>
+      <td>${r.ok ? '<span class="badge b-ok">OK</span>' : `<span class="badge b-bad">Failed</span><div class="sm" style="max-width:320px">${esc(r.err)}</div>`}</td></tr>`; }).join('')}
+    </tbody></table></div>` : ''}`;
+  },
+  api(){
+    const json = JSON.stringify(feed(), null, 2);
+    return `${head('Data API', 'The scorecard as JSON, the same values the dashboard shows')}
+    <div class="panel" style="font-size:14px;line-height:1.6"><b>Inbound</b> · DHIS2 (<span class="mono">/api/analytics</span>), KoboToolbox (<span class="mono">/api/v2/assets/{uid}/data/</span>), ODK Central (OData <span class="mono">.svc/Submissions?$count=true</span>), REST/JSON and Google Sheets CSV, set up under Data sources and Indicator mapping.<br>
+    <b>Outbound</b> · below is the scorecard feed (state values with status and source). In production, serve it from <span class="mono">GET /api/v1/scorecard</span> so other systems can read it; here you can copy or download it.</div>
+    <div class="row"><button class="btn pri" data-act="api-copy">Copy JSON</button><button class="btn" data-act="api-dl">Download JSON</button><span class="sub">${feed().indicators.length} indicators · generated ${fmtT(Date.now())}</span></div>
+    <pre class="code" id="apiOut">${esc(json)}</pre>`;
+  },
+  log(){
+    const lg = store.get('log', []);
+    return `${head('Activity log', 'Sign-ins, connection tests, imports, syncs and publishes (latest 500)')}
+    <div class="row"><button class="btn danger" data-act="log-clear">Clear log</button></div>
+    <div class="panel log">${lg.map(logRow).join('') || '<span class="sub">No activity yet.</span>'}</div>`;
+  },
+  settings(){
+    const st = store.get('settings', {});
+    return `${head('Settings', 'Reporting period, DHIS2 org unit and connection behaviour')}
+    <div class="panel"><form id="setForm" class="fgrid">
+      <label class="f">Reporting period (DHIS2 period)<input class="in" name="period" value="${esc(st.period || D.period)}" placeholder="2025 or 2025Q1 or 202501"></label>
+      <label class="f">DHIS2 org unit UID for Lagos State<input class="in mono" name="ou" value="${esc(st.ou || '')}" placeholder="e.g. a 11-character UID"></label>
+      <label class="f">Request timeout (seconds)<input class="in" name="timeout" type="number" min="3" max="120" value="${esc(st.timeout || 15)}"></label>
+      <div style="display:flex;align-items:flex-end"><button class="btn pri" type="submit">Save settings</button></div></form></div>
+    <section><div class="sh"><div><h2>Reset</h2><div class="sub">Clears sources, credentials, mappings, uploads, published values and the log in this browser.</div></div></div>
+    <div class="row"><button class="btn danger" data-act="reset">Reset admin data…</button></div></section>`;
+  },
+};
+const logRow = l => `<div><span class="sub">${fmtT(l.at)}</span><span>${l.level === 'error' ? '<span class="badge b-bad">error</span>' : l.level === 'warn' ? '<span class="badge b-warn">warn</span>' : '<span class="badge">info</span>'}</span><span>${esc(l.msg)}</span></div>`;
+
+function feed(){
+  const pub = store.get('published', {});
+  return {title:D.title, state:'Lagos', period:(store.get('settings', {}).period || D.period), generated:new Date().toISOString(),
+    indicators:IND.map(i => { const p = pub[i.id], num = p ? p.num : i.num, den = p ? p.den : i.den;
+      return {id:i.id, domain:DOMS.find(d => d.id === i.domain).name, name:i.name, numerator:num, denominator:den,
+        value_pct: num != null && den ? +(num / den * 100).toFixed(3) : null, bands:i.band,
+        origin: p ? 'published' : i.dummy ? 'dummy' : 'workbook', source: p ? p.source : i.source}; })};
+}
+
+/* ---------------- source dialog ---------------- */
+function srcDialog(id, ty){
+  const src = store.get('sources', []), s = src.find(x => x.id === id) || {id:'src-' + uid(), type:ty || 'dhis2', name:'', url:(ty && TYPES[ty].urlHint && !/example|…|yourserver|adb-/.test(TYPES[ty].urlHint)) ? TYPES[ty].urlHint : '', auth:{kind:TYPES[ty || 'dhis2'].auths[0]}, status:'new', msg:'Not tested yet.'};
+  const isNew = !src.find(x => x.id === id);
+  const draw = () => {
+    const t = TYPES[s.type], a = s.auth || {kind:t.auths[0]};
+    if (!t.auths.includes(a.kind)) a.kind = t.auths[0];
+    $('#dlgBody').innerHTML = `<h2>${isNew ? 'Add data source' : 'Edit data source'}</h2>
+    <form id="srcForm" class="fgrid">
+      <label class="f">Platform<select class="in" name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}"${k === s.type ? ' selected' : ''}>${v.label}</option>`).join('')}</select></label>
+      <label class="f">Name<input class="in" name="name" required value="${esc(s.name)}" placeholder="e.g. Lagos DHIS2"></label>
+      ${s.type !== 'file' ? `<label class="f" style="grid-column:1/-1">${s.type === 'gsheet' ? 'Published CSV link' : 'Base URL'}<input class="in mono" name="url" value="${esc(s.url)}" placeholder="${esc(t.urlHint)}"></label>` : ''}
+      ${t.auths.length > 1 || t.auths[0] !== 'none' ? `<label class="f">Authentication<select class="in" name="kind">${t.auths.map(k => `<option value="${k}"${k === a.kind ? ' selected' : ''}>${AUTH_LABEL[k]}</option>`).join('')}</select></label>` : ''}
+      ${a.kind === 'basic' || a.kind === 'header' ? `<label class="f">${a.kind === 'header' ? 'Header name' : 'Username / email'}<input class="in" name="user" value="${esc(a.user)}" autocomplete="off"></label>` : ''}
+      ${a.kind !== 'none' ? `<label class="f">${a.kind === 'basic' ? 'Password' : a.kind === 'header' ? 'Header value' : 'Token'}<input class="in mono" name="secret" type="password" value="${esc(a.secret)}" autocomplete="new-password" placeholder="${a.secret ? 'saved' : ''}"></label>` : ''}
+      <label class="f" style="grid-column:1/-1">Note<input class="in" name="note" value="${esc(s.note)}"></label>
+      <div class="sub" style="grid-column:1/-1">Query format for mapping: ${esc(t.q)} · <span class="mono">${esc(t.qEx)}</span></div>
+      <div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save source</button></div>
+    </form>`;
+    const f = $('#srcForm');
+    f.type.onchange = () => { read(f); s.type = f.type.value; s.auth = {kind:TYPES[s.type].auths[0]}; if (!s.url) s.url = TYPES[s.type].urlHint.includes('example') || TYPES[s.type].urlHint.includes('…') ? '' : TYPES[s.type].urlHint; draw(); };
+    if (f.kind) f.kind.onchange = () => { read(f); s.auth.kind = f.kind.value; draw(); };
+    f.onsubmit = e => { e.preventDefault(); read(f); if (!s.name.trim()) return;
+      const all = store.get('sources', []), ix = all.findIndex(x => x.id === s.id);
+      s.status = 'new'; s.msg = 'Not tested yet.'; if (ix < 0) all.push(s); else all[ix] = s;
+      store.set('sources', all); log('info', `${isNew ? 'Added' : 'Updated'} source “${s.name}” (${TYPES[s.type].label}).`);
+      $('#dlg').close(); render(); toast('Source saved. Use Test to check the connection.'); };
+  };
+  const read = f => { s.name = f.name.value; if (f.url) s.url = f.url.value.trim(); s.note = f.note.value; s.auth = s.auth || {};
+    if (f.kind) s.auth.kind = f.kind.value; if (f.user) s.auth.user = f.user.value; if (f.secret && f.secret.value) s.auth.secret = f.secret.value; };
+  draw(); $('#dlg').showModal();
+}
+function confirmDlg(msg, ok){
+  $('#dlgBody').innerHTML = `<h2>Are you sure?</h2><p style="margin:0;font-size:14px">${esc(msg)}</p><div class="row" style="justify-content:flex-end"><button class="btn" data-close>Cancel</button><button class="btn pri" id="okBtn" style="background:#B42318;border-color:#B42318;color:#fff">Confirm</button></div>`;
+  $('#okBtn').onclick = () => { $('#dlg').close(); ok(); }; $('#dlg').showModal();
+}
+
+/* ---------------- actions ---------------- */
+async function testSource(id){
+  const all = store.get('sources', []), s = all.find(x => x.id === id); if (!s) return;
+  try { s.msg = await CONNECT.test(s); s.status = 'ok'; log('info', `Test “${s.name}”: ${s.msg}`); }
+  catch (e) { s.msg = e.message; s.status = 'error'; log('error', `Test “${s.name}” failed: ${e.message}`); }
+  s.lastTest = Date.now(); store.set('sources', all.map(x => x.id === id ? s : x));
+}
+async function runSync(){
+  const maps = store.get('mappings', {}), src = store.get('sources', []), rows = [];
+  $('#syncStat').textContent = 'Running…';
+  for (const i of IND){
+    const m = maps[i.id];
+    if (!m || !m.num || !m.num.src || !m.den || !m.den.src) continue;
+    const name = [...new Set([m.num.src, m.den.src])].map(k => k === 'fixed' ? 'Fixed' : (src.find(s => s.id === k) || {}).name).join(' / ');
+    try {
+      const [num, den] = await Promise.all([resolveSide(m.num, 'num'), resolveSide(m.den, 'den')]);
+      if (!(den > 0)) throw new Error('Denominator is zero or missing.');
+      rows.push({id:i.id, ok:true, num, den, srcName:name});
+    } catch (e) { rows.push({id:i.id, ok:false, err:e.message, srcName:name}); }
+    $('#syncStat').textContent = `Running… ${rows.length} done`;
+  }
+  const ok = rows.filter(r => r.ok).length;
+  store.set('staged', {at:Date.now(), rows}); store.set('lastSync', {at:Date.now(), ok, fail:rows.length - ok});
+  log(ok === rows.length ? 'info' : 'warn', `Sync finished: ${ok} of ${rows.length} mapped indicators pulled.`);
+  render(); toast(`Sync finished: ${ok} ok, ${rows.length - ok} failed.`);
+}
+async function loadFile(file){
+  const box = $('#impPreview'); box.innerHTML = '<span class="sub">Reading file…</span>';
+  try {
+    let table;
+    if (/\.csv$/i.test(file.name)) table = parseCSV(await file.text());
+    else {
+      if (!window.XLSX) await new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; sc.onload = res; sc.onerror = () => rej(new Error('Could not load the Excel reader. Save the file as CSV and try again.')); document.head.appendChild(sc); });
+      const wb = XLSX.read(await file.arrayBuffer());
+      const sheet = wb.SheetNames.find(n => { const t = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1}); return t[0] && t[0].map(x => String(x).toLowerCase().trim()).includes('indicator_id'); }) || wb.SheetNames[0];
+      table = XLSX.utils.sheet_to_json(wb.Sheets[sheet], {header:1, defval:''});
+    }
+    const {rows, bad} = templateRows(table), ids = Object.keys(rows);
+    box.innerHTML = `<div style="font-weight:700;margin-bottom:8px">${esc(file.name)}: ${ids.length} indicator rows${bad.length ? `, ${bad.length} skipped` : ''}</div>
+      ${bad.length ? `<div class="note" style="margin:0 0 10px">${bad.slice(0, 8).map(esc).join('<br>')}${bad.length > 8 ? '<br>…' : ''}</div>` : ''}
+      <div class="tblwrap" style="max-height:320px"><table style="min-width:520px"><thead><tr><th>indicator_id</th><th>Indicator</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th></tr></thead><tbody>
+      ${ids.map(id => { const r = rows[id]; return `<tr><td class="mono">${esc(id)}</td><td>${esc(IND.find(i => i.id === id).name)}</td><td class="r">${fmtN(r.num)}</td><td class="r">${fmtN(r.den)}</td><td class="r">${r.num != null && r.den ? (r.num / r.den * 100).toFixed(2) + '%' : '—'}</td></tr>`; }).join('')}</tbody></table></div>
+      <div class="row" style="margin-top:12px"><button class="btn pri" id="impOk" ${ids.length ? '' : 'disabled'}>Load ${ids.length} rows</button><span class="sub">Then run a sync and publish.</span></div>`;
+    $('#impOk').onclick = () => {
+      let sid = $('#impSrc').value;
+      if (sid === '__new'){ const all = store.get('sources', []); sid = 'src-' + uid(); all.push({id:sid, type:'file', name:file.name.replace(/\.[^.]+$/, ''), url:'', auth:{kind:'none'}, status:'ok', lastTest:Date.now(), msg:'Upload source.'}); store.set('sources', all); }
+      const up = store.get('uploads', {}); up[sid] = {file:file.name, at:Date.now(), rows}; store.set('uploads', up);
+      log('info', `Imported ${ids.length} rows from ${file.name}.`); render(); toast(`Loaded ${ids.length} rows. Map indicators to this source, then sync.`);
+    };
+  } catch (e) { box.innerHTML = `<div class="note" style="margin:0">${esc(e.message)}</div>`; log('error', `Import of ${file.name} failed: ${e.message}`); }
+}
+function download(name, text, type){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------------- routing & events ---------------- */
+const page = () => { const h = location.hash.slice(1); return PANES[h] ? h : 'overview'; };
+function render(){
+  const p = page();
+  $('#main').innerHTML = PANES[p]();
+  document.querySelectorAll('[data-nav]').forEach(a => { a.classList.toggle('on', a.dataset.nav === p); a.toggleAttribute('aria-current', a.dataset.nav === p); });
+  if (p === 'import'){
+    const dz = $('#drop');
+    $('#file').onchange = e => e.target.files[0] && loadFile(e.target.files[0]);
+    dz.ondragover = e => { e.preventDefault(); dz.classList.add('on'); }; dz.ondragleave = () => dz.classList.remove('on');
+    dz.ondrop = e => { e.preventDefault(); dz.classList.remove('on'); e.dataTransfer.files[0] && loadFile(e.dataTransfer.files[0]); };
+  }
+  if (p === 'settings') $('#setForm').onsubmit = e => { e.preventDefault(); const f = e.target;
+    store.set('settings', {period:f.period.value.trim(), ou:f.ou.value.trim(), timeout:Math.min(120, Math.max(3, +f.timeout.value || 15))});
+    log('info', 'Settings saved.'); toast('Settings saved.'); };
+  if (p === 'sync' && $('#selAll')) $('#selAll').onchange = e => document.querySelectorAll('[data-pub]').forEach(c => c.checked = e.target.checked);
+}
+document.addEventListener('change', e => {
+  const t = e.target.closest('[data-map]'); if (!t) return;
+  const maps = store.get('mappings', {}), m = maps[t.dataset.map] || (maps[t.dataset.map] = {num:{}, den:{}});
+  m[t.dataset.side] = {...(m[t.dataset.side] || {}), [t.dataset.f]: t.value};
+  store.set('mappings', maps);
+  if (t.dataset.f === 'src'){ const q = t.parentElement.querySelector('[data-f="q"]'), s = store.get('sources', []).find(x => x.id === t.value);
+    q.placeholder = t.value === 'fixed' ? 'e.g. 9736262' : s ? TYPES[s.type].qEx : ''; }
+});
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-close]')){ $('#dlg').close(); return; }
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act, id = b.dataset.id;
+  if (act === 'src-new') srcDialog(null, b.dataset.type);
+  if (act === 'src-edit') srcDialog(id);
+  if (act === 'src-del'){ const s = store.get('sources', []).find(x => x.id === id);
+    confirmDlg(`Remove “${s.name}”? Mappings that use it will stop working.`, () => { store.set('sources', store.get('sources', []).filter(x => x.id !== id)); log('warn', `Removed source “${s.name}”.`); render(); }); }
+  if (act === 'src-test' || act === 'src-testall'){ b.disabled = true; b.textContent = 'Testing…';
+    for (const s of store.get('sources', [])) if (act === 'src-testall' || s.id === id) await testSource(s.id);
+    render(); }
+  if (act === 'map-try'){ const out = $('#try-' + id), m = store.get('mappings', {})[id]; out.textContent = 'Pulling…';
+    try { const [n, d] = await Promise.all([resolveSide(m && m.num, 'num'), resolveSide(m && m.den, 'den')]);
+      out.innerHTML = `<span class="badge b-ok">OK</span> ${fmtN(n)} / ${fmtN(d)} = <b>${d ? (n / d * 100).toFixed(2) + '%' : '—'}</b>`; }
+    catch (err) { out.innerHTML = `<span class="badge b-bad">Failed</span> ${esc(err.message)}`; } }
+  if (act === 'tpl'){ const rows = [['indicator_id', 'indicator', 'numerator', 'denominator'], ...IND.map(i => [i.id, `"${i.name.replace(/"/g, '""')}"`, i.dummy ? '' : (i.num ?? ''), i.dummy ? '' : (i.den ?? '')])];
+    download('ayp_scorecard_template.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv'); }
+  if (act === 'sync-run'){ b.disabled = true; await runSync(); }
+  if (act === 'pub-sel'){ const st = store.get('staged', null), pub = store.get('published', {}), src = store.get('sources', []), maps = store.get('mappings', {});
+    const ids = [...document.querySelectorAll('[data-pub]:checked')].map(c => c.dataset.pub); let n = 0;
+    ids.forEach(k => { const r = st.rows.find(x => x.id === k); if (!r || !r.ok) return;
+      pub[k] = {num:r.num, den:r.den, source:r.srcName, at:Date.now()}; n++; });
+    store.set('published', pub); log('info', `Published ${n} indicator values to the dashboard.`); render(); toast(`Published ${n} values. The dashboard now shows them.`); }
+  if (act === 'pub-clear') confirmDlg('Remove all published values? The dashboard goes back to the workbook and dummy figures.', () => { store.set('published', {}); log('warn', 'Unpublished all values.'); render(); });
+  if (act === 'api-copy'){ try { await navigator.clipboard.writeText(JSON.stringify(feed(), null, 2)); toast('JSON copied.'); } catch (err) { toast('Copy was blocked: select the text and copy it instead.'); } }
+  if (act === 'api-dl') download('ayp_scorecard.json', JSON.stringify(feed(), null, 2), 'application/json');
+  if (act === 'log-clear') confirmDlg('Clear the activity log?', () => { store.set('log', []); render(); });
+  if (act === 'reset') confirmDlg('Reset all admin data in this browser? Sources, credentials, mappings, uploads, published values and the log are deleted.', () => {
+    Object.keys(localStorage).filter(k => k.startsWith('ayp.')).forEach(k => localStorage.removeItem(k)); seed(); render(); toast('Admin data reset.'); });
+});
+addEventListener('hashchange', () => session() ? render() : showLogin());
+
+$('#apLogin').innerHTML = Appearance.button();
+function showLogin(){ $('#appView').hidden = true; $('#loginView').hidden = false; $('#lu').focus(); }
+function showApp(){ const s = session(); $('#loginView').hidden = true; $('#appView').hidden = false; $('#who').textContent = 'Signed in as ' + s.user; seed(); render(); }
+$('#loginForm').onsubmit = async e => {
+  e.preventDefault();
+  const u = $('#lu').value.trim(), p = $('#lp').value;
+  if (!window.crypto || !crypto.subtle){ $('#lerr').textContent = 'This browser cannot check the password here. Open the page over https or localhost.'; return; }
+  if (await sha256(u + ':' + p) === CRED_SHA256){
+    sessionStorage.setItem('ayp.session', JSON.stringify({user:u, exp:Date.now() + SESSION_HOURS * 3600e3}));
+    $('#lp').value = ''; $('#lerr').textContent = ''; log('info', `${u} signed in.`); showApp();
+  } else { $('#lerr').textContent = 'Wrong username or password.'; $('#lp').value = ''; $('#lp').focus(); }
+};
+$('#signout').onclick = () => { const s = session(); sessionStorage.removeItem('ayp.session'); if (s) log('info', `${s.user} signed out.`); showLogin(); };
+session() ? showApp() : showLogin();
+}
+</script>
+</body>
+</html>

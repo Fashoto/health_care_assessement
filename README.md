@@ -1,2 +1,39 @@
 # health_care_assessement
 This dashboard tracks how well Lagos State is meeting the health needs of adolescents and young people aged 10 to 24.
+
+## Dashboard (proof of concept)
+
+Open `index.html` (cover page) in a browser; the dashboard is `dashboard.html` and the admin console is `admin.html`. All load `data.js` from the same folder.
+
+- **Summary**: status counts, the six domains at a glance, an LGA map with a selectable indicator, and the full indicator table.
+- **Domain 1–6**: one page per scorecard domain, with indicator cards (value, status, band thresholds), an LGA map limited to that domain's indicators, and the detail table.
+
+To rebuild `data.js` from the workbook and the LGA boundaries (Lagos State only):
+
+```
+python3 scripts/build_data.py "<YAH SCORECARD INDICATORS.xlsx>" "<lga_15042026.sqlite>"
+```
+
+Needs `openpyxl` and `geopandas`. State values come from sheets `DOM 1`–`DOM 6`, recalculated as numerator ÷ denominator × 100.
+**Dummy data:** indicators the workbook leaves blank, and every LGA-level split except HPV doses, are simulated. They are tagged "Dummy" on the page and come from `DUMMY_STATE` and `add_dummy()` in the build script.
+
+## Admin console (`admin.html`)
+
+Linked from the dashboard sidebar ("Admin console"). Proof-of-concept sign-in: `usertest` / `admintestpp`.
+
+- **Data services**: a searchable connector catalogue (CommCare, KoboToolbox, ODK Central, DHIS2, SurveyCTO, Google Sheets, Google Drive, Databricks, REST/Webhook, Excel/CSV); Google Drive and Databricks need the server-side connector. Add, edit, test and remove connections to DHIS2 (`/api/analytics`), KoboToolbox (`/api/v2/assets/{uid}/data/`), ODK Central (OData `Submissions?$count=true`), REST/JSON APIs, Google Sheets (published CSV) and Excel/CSV uploads.
+- **Indicator mapping**: choose a source and query for each indicator's numerator and denominator (or a fixed number), with a per-row **Try** button.
+- **Import Excel / CSV**: upload a file using the template (`indicator_id, numerator, denominator`), preview it, then load it.
+- **Sync & publish**: pull every mapped indicator, review the values, and publish them. The dashboard then shows published values in place of the build figures.
+- **Data API**: the scorecard as JSON, to copy or download. Also an activity log and settings (DHIS2 period, org unit UID, request timeout).
+
+**Before real use:** sign-in is checked in the browser against a SHA-256 hash, and everything (including source credentials) is stored in that browser's localStorage. Many platforms block direct browser calls (CORS). Production needs server-side authentication, secret storage, and a small backend connector that runs the sync and serves `/api/v1/scorecard`.
+
+## Appearance
+
+The palette button in each page header opens **Theme** (Bright, Warm Paper, Cool Slate, Sepia, High contrast; Dark, Midnight, Ocean, Midnight Solid) and **Text & font** (7 text sizes, 85–150%; Inter, Atkinson Hyperlegible, Lexend, Nunito, Source Sans 3, Noto Sans, Plus Jakarta Sans). Choices are saved in the browser and shared by the dashboard and admin console (`appearance.js`, theme variables in `styles.css`).
+
+## Filters and breakdowns
+
+- **State / LGA filter** (every page header): choosing an LGA switches all pages to that LGA's values (dummy LGA splits; HPV doses are real). Indicators with no LGA split keep the Lagos value and are tagged "State value". Only Lagos is loaded; other states appear as "not loaded".
+- **Breakdown window**: click a headline card or an indicator card. **Summary** shows tiles (by LGA or by domain), **Granular** shows the table, **Explain** describes the measure, **CSV** downloads the granular table, **PDF** prints the window. **AI summary** is shown as "not set up": it needs a server-side AI key.
