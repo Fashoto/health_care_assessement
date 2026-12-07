@@ -3,7 +3,7 @@ This dashboard tracks how well Lagos State is meeting the health needs of adoles
 
 ## Dashboard (proof of concept)
 
-Open `index.html` in a browser (it loads `data.js` from the same folder).
+Open `index.html` (cover page) in a browser; the dashboard is `dashboard.html` and the admin console is `admin.html`. All load `data.js` from the same folder.
 
 - **Summary**: status counts, the six domains at a glance, an LGA map with a selectable indicator, and the full indicator table.
 - **Domain 1–6**: one page per scorecard domain, with indicator cards (value, status, band thresholds), an LGA map limited to that domain's indicators, and the detail table.
@@ -21,7 +21,7 @@ Needs `openpyxl` and `geopandas`. State values come from sheets `DOM 1`–`DOM 6
 
 Linked from the dashboard sidebar ("Admin console"). Proof-of-concept sign-in: `usertest` / `admintestpp`.
 
-- **Data sources**: add, edit, test and remove connections to DHIS2 (`/api/analytics`), KoboToolbox (`/api/v2/assets/{uid}/data/`), ODK Central (OData `Submissions?$count=true`), REST/JSON APIs, Google Sheets (published CSV) and Excel/CSV uploads.
+- **Data services**: a searchable connector catalogue (CommCare, KoboToolbox, ODK Central, DHIS2, SurveyCTO, Google Sheets, Google Drive, Databricks, REST/Webhook, Excel/CSV); Google Drive and Databricks need the server-side connector. Add, edit, test and remove connections to DHIS2 (`/api/analytics`), KoboToolbox (`/api/v2/assets/{uid}/data/`), ODK Central (OData `Submissions?$count=true`), REST/JSON APIs, Google Sheets (published CSV) and Excel/CSV uploads.
 - **Indicator mapping**: choose a source and query for each indicator's numerator and denominator (or a fixed number), with a per-row **Try** button.
 - **Import Excel / CSV**: upload a file using the template (`indicator_id, numerator, denominator`), preview it, then load it.
 - **Sync & publish**: pull every mapped indicator, review the values, and publish them. The dashboard then shows published values in place of the build figures.
