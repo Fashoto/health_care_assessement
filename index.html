@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lagos AYP Health Scorecard</title>
+<meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script src="appearance.js"></script>
+</head>
+<body>
+<div class="shell">
+  <nav id="nav" aria-label="Pages"></nav>
+  <div id="pages" style="display:contents"></div>
+</div>
+<div id="tip" role="status"></div>
+<script src="data.js"></script>
+<script>
+(function(){
+const D = window.SCORECARD;
+const BASE = D.indicators, DOMS = D.domains;
+let IND = BASE;
+/* Values published from the admin console (admin.html) override the build-time figures. */
+const rateBy = (rule, pct) => rule[0] === 'context' ? 'context' : rule[0] === 'higher'
+  ? (pct >= rule[1] ? 'good' : pct >= rule[2] ? 'fair' : 'poor')
+  : (pct < rule[1] ? 'good' : pct <= rule[2] ? 'fair' : 'poor');
+let OVR = {};
+try { OVR = JSON.parse(localStorage.getItem('ayp.published') || '{}'); } catch (e) { OVR = {}; }
+let nOvr = 0;
+BASE.forEach(i => {
+  const o = OVR[i.id];
+  if (!o || !(o.den > 0) || o.num == null) return;
+  Object.assign(i, {num:o.num, den:o.den, pct:o.num / o.den * 100, dummy:false, source:o.source || i.source,
+    note:`Updated from ${o.source || 'admin console'} on ${new Date(o.at).toLocaleDateString('en-GB')}.`});
+  i.status = i.pct > 100 ? 'check' : rateBy(i.rule, i.pct);
+  if (i.status === 'check') i.note += ' Above 100%: check numerator and denominator.';
+  nOvr++;
+});
+const $ = (s, r=document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtN = n => n == null ? '—' : Number(n).toLocaleString('en-GB', {maximumFractionDigits: 0});
+const fmtP = p => p == null ? '—' : (p >= 10 ? p.toFixed(1) : p >= 1 ? p.toFixed(2) : p.toFixed(2)) + '%';
+
+const ICONS = {
+  check:'<path d="M5 12l5 5L20 7"/>', x:'<path d="M6 6l12 12M18 6L6 18"/>', bang:'<path d="M12 5v9M12 18.5v.5"/>',
+  dot:'<circle cx="12" cy="12" r="3"/>', minus:'<path d="M6 12h12"/>', q:'<path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17.5v.5"/>',
+  heart:'<path d="M20.8 5.6a5 5 0 0 0-7.6.6L12 7.6l-1.2-1.4a5 5 0 0 0-7.6 6.5L12 21l8.8-8.3a5 5 0 0 0 0-7.1z"/>',
+  activity:'<path d="M3 12h4l2-6 4 12 2-6h6"/>', building:'<path d="M4 21V5l8-3 8 3v16M9 21v-5h6v5M9 9h.01M15 9h.01M9 13h.01M15 13h.01"/>',
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 19V5"/>', scale:'<path d="M12 3v18M5 7h14M5 7l-3 7a4 4 0 0 0 6 0zM19 7l-3 7a4 4 0 0 0 6 0zM8 21h8"/>',
+  smile:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0M9 9.5h.01M15 9.5h.01"/>',
+  grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14M15 6v14"/>', spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  chev:'<path d="M6 9l6 6 6-6"/>',
+  lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
+};
+const ico = (k, s=18, w=2) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
+
+const ST = {
+  good:   {label:'On track',        color:'var(--good)', hex:'#0aac23', tint:'var(--good-t)', ink:'var(--good-i)', icon:'check'},
+  fair:   {label:'Needs attention', color:'var(--fair)', hex:'#fbb315', tint:'var(--fair-t)', ink:'var(--fair-i)', icon:'bang'},
+  poor:   {label:'Off track',       color:'var(--poor)', hex:'#dc3c3d', tint:'var(--poor-t)', ink:'var(--poor-i)', icon:'x'},
+  check:  {label:'Check data',      color:'var(--chk)',  hex:'#8B5CF6', tint:'var(--chk-t)', ink:'var(--chk-i)', icon:'q'},
+  context:{label:'Context only',    color:'var(--ctx)',  hex:'#8A94A6', tint:'var(--ctx-t)', ink:'var(--ctx-i)', icon:'dot'},
+  nodata: {label:'No data',         color:'var(--nod)',  hex:'#CBD2DE', tint:'var(--nod-t)', ink:'var(--nod-i)', icon:'minus'},
+};
+const ORDER = ['good','fair','poor','check','context','nodata'];
+const chip = s => `<span class="chip" style="background:${ST[s].tint};border-color:transparent;color:${ST[s].ink}"><i style="background:${ST[s].hex}${s==='fair'||s==='nodata'?';color:#0b0b0b':''}">${ico(ST[s].icon,12,3)}</i>${ST[s].label}</span>`;
+const count = list => { const c = {}; ORDER.forEach(k => c[k] = 0); list.forEach(i => c[i.status]++); return c; };
+const domInd = id => IND.filter(i => i.domain === id);
+const domNo = id => DOMS.findIndex(d => d.id === id) + 1;
+
+/* ---------- shared pieces ---------- */
+function header(title, sub, icon, insights){
+  const id = 'ins-' + Math.random().toString(36).slice(2,8);
+  return `<header class="top"><div class="hl"><div class="hicon">${ico(icon,26)}</div><div><h1>${title}</h1><div class="sub">${sub}${FILTER.lga ? ` · <b style="color:var(--ink)">${esc(LGAN[FILTER.lga])} LGA</b>` : ''}</div></div></div>
+  <div class="hr">${filterBar()}<button class="pill" aria-expanded="false" data-toggle="${id}">${ico('spark',16)}<span>Show quick insights</span></button>${Appearance.button()}</div></header>
+  <div class="notice poc" style="padding:10px 16px"><b>Proof of concept</b> · state values come from the workbook; values tagged <b>Dummy</b> (blank indicators and all LGA splits except HPV doses) are simulated for demonstration.</div>
+  ${FILTER.lga ? lgaNotice() : ''}
+  <div class="insights" id="${id}" hidden><b>Quick insights</b><ul>${insights.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
+}
+function kpi(label, value, sub, color, tint, icon, open){
+  return `<div class="card${open ? ' clk' : ''}"${open ? ` data-open="${open}" role="button" tabindex="0" aria-label="${esc(label)}: open breakdown"` : ''}><span class="stripe" style="background:${color}"></span><span class="kt"><span>${label}</span><span class="kico" style="background:${tint};color:${color}">${ico(icon)}</span></span><div class="kv">${value}</div><div class="ks">${sub}</div></div>`;
+}
+function bullet(i){
+  if (i.pct == null) return `<div class="bullet"></div><div class="scale"><span>No value</span></div>`;
+  const lower = i.rule[0] === 'lower';
+  const max = lower ? 20 : 100;
+  const w = Math.min(i.pct / max, 1) * 100;
+  const ticks = (i.rule[0] === 'higher' || lower) ? [i.rule[1], i.rule[2]] : [];
+  return `<div class="bullet" role="img" aria-label="${esc(fmtP(i.pct))} on a 0 to ${max}% scale">
+    <span class="fill" style="width:${w}%;background:${ST[i.status].hex}"></span>
+    ${ticks.filter(t => t < max).map(t => `<span class="tick" style="left:calc(${t/max*100}% - 1px)" title="Threshold ${t}%"></span>`).join('')}
+    ${i.pct > max ? `<span class="over">▶</span>` : ''}</div>
+    <div class="scale"><span>0%</span>${ticks.length ? `<span>ticks at ${ticks.slice().sort((a,b)=>a-b).join('% and ')}%</span>` : ''}<span>${max}%</span></div>`;
+}
+function indCard(i){
+  return `<article class="card clk" id="card-${i.id}" data-open="ind:${i.id}" role="button" tabindex="0" aria-label="${esc(i.name)}: open breakdown"><span class="stripe" style="background:${ST[i.status].hex}"></span>
+    <div class="kt"><span>${esc(i.name)}</span></div>
+    <div class="ind-v"><div class="kv">${fmtP(i.pct)}</div>${chip(i.status)}${i.dummy ? dummyTag : ''}${i.scope === 'state' ? stateTag : ''}</div>
+    <div class="frac">${i.num != null ? fmtN(i.num) : '—'} of ${i.den != null ? fmtN(i.den) : '—'}</div>
+    ${bullet(i)}
+    <div class="band"><b>Bands</b> · ${esc(i.band)}${i.basis === 'default' ? ' <span title="No band in the sheet for this indicator; the Domain 1 scorecard band is applied.">(scorecard default)</span>' : i.basis === 'assumed' ? ' (domain band applied)' : ''}${i.source ? `<br><b>Source</b> · ${esc(i.source)}` : ''}</div>
+    ${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}
+  </article>`;
+}
+function segBar(list){
+  const c = count(list), n = list.length;
+  return `<div class="seg" role="img" aria-label="${ORDER.filter(k=>c[k]).map(k=>`${c[k]} ${ST[k].label}`).join(', ')}">${ORDER.filter(k=>c[k]).map(k => `<span style="flex:${c[k]};background:${ST[k].hex}" title="${c[k]} ${ST[k].label}"></span>`).join('')}</div>
+  <div class="legend">${ORDER.filter(k=>c[k]).map(k => `<span><span class="sw" style="background:${ST[k].hex}"></span>${ST[k].label} <b>${c[k]}</b></span>`).join('')}</div>`;
+}
+function segMini(list){
+  const c = count(list);
+  return `<div class="seg" style="margin:0" role="img" aria-label="${ORDER.filter(k=>c[k]).map(k=>`${c[k]} ${ST[k].label}`).join(', ')}">${ORDER.filter(k=>c[k]).map(k => `<span style="flex:${c[k]};background:${ST[k].hex}" title="${c[k]} ${ST[k].label}"></span>`).join('')}</div>`;
+}
+function table(list, grouped){
+  let rows = '', last = null;
+  list.forEach(i => {
+    if (grouped && i.domain !== last){ last = i.domain; const d = DOMS.find(x => x.id === i.domain); rows += `<tr class="grp"><td colspan="6">Domain ${domNo(d.id)} · ${esc(d.name)}</td></tr>`; }
+    rows += `<tr><td><a href="#${i.domain}" style="color:inherit;text-decoration:none;font-weight:600">${esc(i.name)}</a>${i.comment ? `<div class="sm">${esc(i.comment)}</div>` : ''}${i.note ? `<div class="sm" style="color:var(--fair-i)">${esc(i.note)}</div>` : ''}</td>
+      <td class="r">${fmtN(i.num)}<div class="sm">${esc(i.numLabel)}</div></td>
+      <td class="r">${fmtN(i.den)}<div class="sm">${esc(i.denLabel)}</div></td>
+      <td class="r" style="font-weight:700">${fmtP(i.pct)}${i.dummy ? '<div class="sm" style="color:var(--chk-i)">dummy</div>' : ''}${i.scope === 'state' ? '<div class="sm" style="color:var(--blue-i)">state value</div>' : ''}</td><td>${chip(i.status)}<div class="sm" style="margin-top:4px">${esc(i.band)}</div></td><td class="sm">${esc(i.source || '—')}</td></tr>`;
+  });
+  return `<div class="tblwrap"><table><thead><tr><th>Indicator</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th>Status</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+/* ---------- LGA map ---------- */
+const RAMP = ['var(--seq1)','var(--seq2)','var(--seq3)','var(--seq4)','var(--seq5)'];
+const HPV = Object.fromEntries(D.hpv.map(h => [h.key, h]));
+const LGAN = Object.fromEntries(D.lgas.map(l => [l.key, l.name]));
+const HPV_DOSES = {k:'hpv-doses', label:'HPV doses given, girls 9–14', real:true, rated:false, domain:'d1',
+  v:k => HPV[k].total, fmt:fmtN, row:k => ({num:HPV[k].total})};
+const metricFor = i => ({k:i.id, label:i.name, real:false, rated:['higher','lower'].includes(i.rule[0]), domain:i.domain, ind:i,
+  v:k => i.lga[k].pct, st:k => i.lga[k].status, fmt:fmtP, row:k => i.lga[k]});
+const ALL_METRICS = [...IND.filter(i => i.lga).map(metricFor), HPV_DOSES];
+function projector(){
+  let x0=180,x1=-180,y0=90,y1=-90;
+  D.lgas.forEach(l => l.coords.forEach(p => p[0].forEach(([x,y]) => {x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);})));
+  const k = Math.cos((y0+y1)/2*Math.PI/180), W = 1000, s = W / ((x1-x0)*k);
+  return {W, H:Math.ceil((y1-y0)*s), p:([x,y]) => [((x-x0)*k*s).toFixed(1), ((y1-y)*s).toFixed(1)]};
+}
+const PROJ = projector();
+const PATHS = Object.fromEntries(D.lgas.map(l => [l.key, l.coords.map(poly => poly.map(r => 'M' + r.map(pt => PROJ.p(pt).join(',')).join('L') + 'Z').join('')).join('')]));
+const dummyTag = `<span class="chip" style="background:var(--chk-t);border-color:transparent;color:var(--chk-i);padding:3px 10px">Dummy</span>`;
+const stateTag = `<span class="chip" style="background:var(--blue-t);border-color:transparent;color:var(--blue-i);padding:3px 10px" title="No LGA breakdown for this indicator">State value</span>`;
+const realTag = `<span class="chip" style="background:var(--good-t);border-color:transparent;color:var(--good-i);padding:3px 10px">Real data</span>`;
+
+function mapSection(uid, scope){
+  const ms = ALL_METRICS.filter(m => scope === 'all' || m.domain === scope);
+  if (!ms.length) return '';
+  const def = ms.find(m => m.k === 'hpv-doses') || ms[0];
+  return `<section><div class="sh"><div><h2>LGA map</h2><div class="sub">${scope === 'all' ? 'Pick any indicator with an LGA breakdown.' : 'Indicators in this domain with an LGA breakdown.'} Hover for figures; click an LGA to pin its profile.</div></div>
+    <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:min(100%,340px)">Indicator
+    <select data-sel style="min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);font:inherit;font-size:14px;color:var(--ink)">
+      ${ms.map(m => `<option value="${m.k}"${m === def ? ' selected' : ''}>${esc(m.label)}${m.real ? ' (real)' : ''}</option>`).join('')}</select></label></div>
+  <div class="panel" id="${uid}" data-scope="${scope}" data-def="${def.k}">
+    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="mtitle" style="font-weight:700;font-size:15px"></div><div class="mbadge"></div></div>
+    <div class="mapwrap"><div><div class="map"></div><div class="mlegend"></div></div>
+    <div><div style="font-size:13px;font-weight:700;margin-bottom:8px" class="rtitle"></div><div class="rank"></div></div></div>
+    <div class="detail" style="display:block"></div></div>
+  <div class="notice poc"><b>Proof of concept</b> · LGA values for the indicators are <b>dummy figures</b> generated around the state value. Only “HPV doses given” uses the real LGA figures from the workbook.</div></section>`;
+}
+function initMap(uid){
+  const root = document.getElementById(uid); if (!root) return;
+  const scope = root.dataset.scope;
+  const ms = ALL_METRICS.filter(m => scope === 'all' || m.domain === scope);
+  const selEl = root.parentElement.querySelector('[data-sel]');
+  let metric = ms.find(m => m.k === root.dataset.def), sel = FILTER.lga || null;
+  const keys = D.lgas.map(l => l.key);
+  function draw(){
+    const vals = keys.map(metric.v), sorted = vals.slice().sort((a,b)=>a-b);
+    const br = [0.2,0.4,0.6,0.8].map(q => sorted[Math.floor(q*(sorted.length-1))]);
+    const fill = k => metric.rated ? ST[metric.st(k)].hex : RAMP[br.filter(b => metric.v(k) > b).length];
+    $('.mtitle', root).textContent = metric.label + (metric.real ? ' by LGA' : ' by LGA');
+    $('.mbadge', root).innerHTML = (metric.real ? realTag : dummyTag) + (metric.ind ? ` <span class="chip" style="padding:3px 10px">State ${fmtP(metric.ind.pct)}</span>` : '');
+    $('.map', root).innerHTML = `<svg viewBox="0 0 ${PROJ.W} ${PROJ.H}" role="img" aria-label="Map of Lagos LGAs: ${esc(metric.label)}">${keys.map(k =>
+      `<path d="${PATHS[k]}" style="fill:${fill(k)}" data-k="${k}" class="${sel===k?'sel':''}" tabindex="0" aria-label="${esc(LGAN[k])}: ${metric.fmt(metric.v(k))}"></path>`).join('')}</svg>`;
+    if (metric.rated){
+      const c = {}; keys.forEach(k => c[metric.st(k)] = (c[metric.st(k)]||0) + 1);
+      $('.mlegend', root).innerHTML = `<span style="color:var(--muted)">Status by LGA · bands ${esc(metric.ind.band)}</span>` + ORDER.filter(s => c[s]).map(s => `<span><span class="sw" style="background:${ST[s].hex}"></span>${ST[s].label} <b>${c[s]}</b></span>`).join('');
+    } else {
+      const edges = [sorted[0], ...br, sorted.at(-1)];
+      $('.mlegend', root).innerHTML = `<span style="color:var(--muted)">Quintiles</span>` + RAMP.map((col,ix) => `<span><span class="sw" style="background:${col}"></span>${metric.fmt(edges[ix])}–${metric.fmt(edges[ix+1])}</span>`).join('');
+    }
+    const mx = sorted.at(-1) || 1, lowerBetter = metric.ind && metric.ind.rule[0] === 'lower';
+    $('.rtitle', root).textContent = lowerBetter ? 'LGAs ranked, highest first (lower is better)' : 'LGAs ranked, highest first';
+    $('.rank', root).innerHTML = keys.slice().sort((a,b) => metric.v(b) - metric.v(a)).map(k => `<button class="rrow${sel===k?' sel':''}" data-k="${k}"><span>${esc(LGAN[k])}</span><span><span class="bar" style="display:block;width:${Math.max(metric.v(k)/mx*100,1)}%;background:${metric.rated ? ST[metric.st(k)].hex : 'var(--seq4)'}"></span></span><span class="v">${metric.fmt(metric.v(k))}</span></button>`).join('');
+    detail();
+  }
+  function detail(){
+    const box = $('.detail', root);
+    if (!sel){ box.innerHTML = `<span style="color:var(--muted)">Select an LGA on the map or in the list to see its profile${scope === 'all' ? ' across all LGA-level indicators' : ' for this domain'}.</span>`; return; }
+    const h = HPV[sel];
+    const rows = ms.filter(m => m.ind).map(m => { const r = m.row(sel); return `<tr><td>${esc(m.label)}</td><td class="r">${fmtN(r.num)}</td><td class="r">${fmtN(r.den)}</td><td class="r" style="font-weight:700">${fmtP(r.pct)}</td><td>${chip(r.status)}</td></tr>`; }).join('');
+    box.innerHTML = `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px"><div style="font-weight:800;font-family:var(--head);font-size:17px">${esc(LGAN[sel])} LGA profile</div><button class="tab" data-close>Close</button></div>
+      ${scope === 'all' || scope === 'd1' ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px">${[['HPV doses (real)', fmtN(h.total)], ['Age 9 · fixed', fmtN(h.fixed9)], ['Age 9 · outreach', fmtN(h.out9)], ['10–14 · fixed', fmtN(h.fixed1014)], ['10–14 · outreach', fmtN(h.out1014)]].map(([l,x]) => `<div><div class="l">${l}</div><div class="x">${x}</div></div>`).join('')}</div>` : ''}
+      ${rows ? `<div class="tblwrap"><table style="min-width:560px"><thead><tr><th>Indicator (dummy LGA values)</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
+  }
+  selEl.addEventListener('change', () => { metric = ms.find(m => m.k === selEl.value); draw(); });
+  root.addEventListener('click', e => {
+    if (e.target.closest('[data-close]')){ sel = null; draw(); return; }
+    const k = e.target.closest('[data-k]'); if (k){ sel = sel === k.dataset.k ? null : k.dataset.k; draw(); }
+  });
+  root.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('path[data-k]')){ e.preventDefault(); sel = e.target.dataset.k; draw(); }});
+  const tip = $('#tip');
+  root.addEventListener('mousemove', e => {
+    const p = e.target.closest('path[data-k]'); if (!p){ tip.style.display = 'none'; return; }
+    const k = p.dataset.k, r = metric.row(k);
+    tip.innerHTML = `<b>${esc(LGAN[k])}</b><br>${esc(metric.label)}: <b>${metric.fmt(metric.v(k))}</b>${r.den != null ? `<br>${fmtN(r.num)} of ${fmtN(r.den)}` : ''}${metric.rated ? `<br>${ST[metric.st(k)].label}` : ''}<br><span style="opacity:.7">${metric.real ? 'Real data' : 'Dummy data'}</span>`;
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
+  });
+  root.addEventListener('mouseleave', () => tip.style.display = 'none');
+  draw();
+}
+
+/* ---------- state / LGA filter ---------- */
+const STATES = [{id:'Lagos', name:'Lagos', ready:true}];
+let FILTER = {state:'Lagos', lga:''};
+try { Object.assign(FILTER, JSON.parse(localStorage.getItem('ayp.filter') || '{}')); } catch (e) {}
+if (FILTER.lga && !LGAN[FILTER.lga]) FILTER.lga = '';
+const saveFilter = () => { try { localStorage.setItem('ayp.filter', JSON.stringify(FILTER)); } catch (e) {} };
+function applyFilter(){
+  const k = FILTER.lga;
+  if (!k) return BASE.map(i => ({...i, scope:'all'}));
+  return BASE.map(i => {
+    if (!i.lga) return {...i, scope:'state'};
+    const r = i.lga[k];
+    return {...i, num:r.num, den:r.den, pct:r.pct, status:r.status, dummy:true, scope:'lga',
+      note:`Dummy LGA value for ${LGAN[k]}${i.id === 'd1-3' ? ' (doses are real; the girls 9–14 denominator is dummy)' : ''}. Lagos State value: ${fmtP(i.pct)}.`};
+  });
+}
+function filterBar(){
+  const lgas = D.lgas.slice().sort((a,b) => a.name.localeCompare(b.name));
+  return `<div class="fbar" role="group" aria-label="Filters">
+    <label class="flt"><span>State</span><select data-flt="state">${STATES.map(st => `<option value="${st.id}"${FILTER.state === st.id ? ' selected' : ''}>${st.name}</option>`).join('')}<option disabled>Other states: not loaded</option></select></label>
+    <label class="flt"><span>LGA</span><select data-flt="lga"><option value="">All LGAs</option>${lgas.map(l => `<option value="${l.key}"${FILTER.lga === l.key ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label></div>`;
+}
+function lgaNotice(){
+  const nL = IND.filter(i => i.scope === 'lga').length, nS = IND.filter(i => i.scope === 'state').length;
+  return `<div class="notice" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span><b>LGA view: ${esc(LGAN[FILTER.lga])}</b> · ${nL} indicators show this LGA's (dummy) values; ${nS} exist at state level only and show the Lagos value, marked “State value”.</span><button class="tab" data-flt-clear>Show all LGAs</button></div>`;
+}
+
+/* ---------- breakdown window ---------- */
+const ST_LABEL = s => ST[s] ? ST[s].label : s;
+let MODAL = null;
+function specFor(key){
+  const [kind, id] = key.split(':');
+  const where = FILTER.lga ? `${LGAN[FILTER.lga]} LGA` : 'Lagos State';
+  if (kind === 'ind'){
+    const i = IND.find(x => x.id === id), b = BASE.find(x => x.id === id);
+    const explain = `<p><b>${esc(i.name)}</b> = numerator ÷ denominator × 100.</p>
+      <p><b>Numerator:</b> ${esc(i.numLabel)}<br><b>Denominator:</b> ${esc(i.denLabel)}</p>
+      <p><b>Status bands:</b> ${esc(i.band)}${i.basis === 'default' ? ' (scorecard default; the sheet gives none)' : ''}. ${i.rule[0] === 'lower' ? 'Lower is better.' : i.rule[0] === 'higher' ? 'Higher is better.' : 'Not rated: no target or direction is set.'}</p>
+      <p><b>Source:</b> ${esc(i.source || 'not recorded')}${i.comment ? `<br><b>Workbook comment:</b> ${esc(i.comment)}` : ''}${i.note ? `<br><b>Note:</b> ${esc(i.note)}` : ''}</p>
+      <p>${b.lga ? 'LGA values are dummy figures for this proof of concept.' : 'This indicator is reported for the state only; there is no LGA breakdown.'}</p>`;
+    if (!b.lga) return {title:`${i.name}: state value`, sub:`${where === 'Lagos State' ? 'Lagos State' : 'Lagos State (no LGA breakdown)'} · ${D.period}`, explain,
+      tiles:[['Numerator', fmtN(b.num)], ['Denominator', fmtN(b.den)], ['Value', fmtP(b.pct)], ['Status', ST_LABEL(b.status)]],
+      cols:['Area', 'Numerator', 'Denominator', 'Value (%)', 'Status'], rows:[['Lagos State', b.num, b.den, b.pct, ST_LABEL(b.status)]], file:i.id};
+    const ks = Object.keys(b.lga).sort((x, y) => b.lga[y].pct - b.lga[x].pct);
+    return {title:`${i.name}: by LGA`, sub:`Breakdown from the indicator card · ${D.period} · LGA values are dummy${i.id === 'd1-3' ? ' (doses real)' : ''}`, explain,
+      tiles:ks.map(k => [LGAN[k], fmtP(b.lga[k].pct), k === FILTER.lga]),
+      cols:['LGA', 'Numerator', 'Denominator', 'Value (%)', 'Status'],
+      rows:[['Lagos State (reported)', b.num, b.den, b.pct, ST_LABEL(b.status)], ...ks.map(k => [LGAN[k], b.lga[k].num, b.lga[k].den, b.lga[k].pct, ST_LABEL(b.lga[k].status)])], file:i.id + '_by_lga'};
+  }
+  const doms = DOMS.map(d => { const l = IND.filter(i => i.domain === d.id), k = count(l); return {d, l, k, score:scoreOf(k)}; });
+  const indRows = list => list.map(i => [i.id, `Domain ${domNo(i.domain)}`, i.name, i.num, i.den, i.pct, ST_LABEL(i.status), i.dummy ? 'dummy' : i.scope === 'state' ? 'state value' : 'workbook']);
+  const indCols = ['ID', 'Domain', 'Indicator', 'Numerator', 'Denominator', 'Value (%)', 'Status', 'Origin'];
+  if (id === 'score') return {title:'Scorecard score: by domain', sub:`${where} · ${D.period} · on track = 100, needs attention = 50, off track = 0`,
+    explain:'<p>The score averages the rated indicators in each domain: on track counts 100, needs attention 50 and off track 0. Context-only indicators and values flagged “Check data” are left out. The overall score uses all rated indicators together, so it is not the average of the domain scores.</p>',
+    tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, x.score == null ? '—' : x.score + ' /100']),
+    cols:['Domain', 'Rated', 'On track', 'Needs attention', 'Off track', 'Score'], rows:doms.map(x => [x.d.name, x.k.good + x.k.fair + x.k.poor, x.k.good, x.k.fair, x.k.poor, x.score]), file:'score_by_domain'};
+  if (id === 'all') return {title:'Indicators tracked: by domain', sub:`${where} · ${D.period} · ${IND.length} indicators`,
+    explain:'<p>All scorecard indicators. “Real” figures come from the workbook (or values published from the admin console); “dummy” figures are simulated for this proof of concept until real data arrives.</p>',
+    tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, `${x.l.length} · ${x.l.filter(i => !i.dummy).length} real`]), cols:indCols, rows:indRows(IND), file:'all_indicators'};
+  const lab = ST[id].label, list = IND.filter(i => i.status === id);
+  return {title:`${lab}: by domain`, sub:`${where} · ${D.period} · ${list.length} indicators`,
+    explain:`<p>Indicators rated “${lab}” against their bands. ${id === 'good' ? 'They meet the on-track threshold.' : id === 'fair' ? 'They are between the off-track and on-track thresholds.' : 'They are below the lowest band (or above it, where lower is better).'}</p>`,
+    tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, String(x.k[id])]), cols:indCols, rows:indRows(list), file:'indicators_' + id};
+}
+function cell(v, ix, cols){ const h = cols[ix]; if (v == null || v === '') return '—'; if (h === 'Value (%)') return fmtP(v); return typeof v === 'number' ? fmtN(v) : esc(v); }
+function drawModal(){
+  const m = MODAL, sp = m.spec;
+  $('#bd').innerHTML = `<div class="bd-head"><div style="min-width:0"><h2 id="bdTitle">${esc(sp.title)}</h2><div class="sub">${esc(sp.sub)} · summary and granular views · download as CSV or PDF</div></div>
+    <div class="row-btns"><button class="btn-o" data-bd="explain" aria-expanded="${m.explain}">${ico('spark',16)} Explain</button>
+    <button class="btn-o dashed" data-bd="ai" title="Not set up: connect an AI service to generate written summaries">${ico('spark',16)} AI summary <span class="soon">not set up</span></button>
+    <button class="btn-o sq" data-bd="close" aria-label="Close">${ico('x',18)}</button></div></div>
+    ${m.explain ? `<div class="insights bd-explain">${sp.explain}</div>` : ''}
+    ${m.ai ? `<div class="notice">AI summaries are not set up. Connecting an AI service needs a server-side key; until then, use <b>Explain</b> for a plain-language description of this measure.</div>` : ''}
+    <div class="tabs bd-tabs" role="tablist"><button class="tab${m.view === 'summary' ? ' on' : ''}" role="tab" data-bd="summary">Summary</button><button class="tab${m.view === 'granular' ? ' on' : ''}" role="tab" data-bd="granular">Granular</button></div>
+    <div id="bdSum"${m.view === 'summary' ? '' : ' hidden'} class="bd-tiles">${sp.tiles.map(([l, v, hl]) => `<div class="bd-tile${hl ? ' hl' : ''}"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div>
+    <div id="bdGran"${m.view === 'granular' ? '' : ' hidden'} class="tblwrap" style="max-height:46vh"><table style="min-width:640px"><thead><tr>${sp.cols.map((c, ix) => `<th${ix && typeof sp.rows[0]?.[ix] === 'number' ? ' class="r"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
+      <tbody>${sp.rows.map(r => `<tr>${r.map((v, ix) => `<td${typeof v === 'number' ? ' class="r"' : ''}>${cell(v, ix, sp.cols)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${sp.cols.length}" class="sm">No indicators.</td></tr>`}</tbody></table></div>
+    <div class="bd-foot"><span class="sub">Download: CSV is the granular table; PDF is the whole window</span><button class="btn-o" data-bd="csv">CSV</button><button class="btn-o pri" data-bd="pdf">PDF</button></div>`;
+}
+function openBreakdown(key){
+  let box = $('#bdWrap');
+  if (!box){
+    document.body.insertAdjacentHTML('beforeend', '<div id="bdWrap" class="bd-wrap" hidden><div id="bd" class="bd" role="dialog" aria-modal="true" aria-labelledby="bdTitle"></div></div>');
+    box = $('#bdWrap');
+    box.addEventListener('click', e => {
+      if (e.target === box){ closeBreakdown(); return; }
+      const b = e.target.closest('[data-bd]'); if (!b) return;
+      const a = b.dataset.bd, m = MODAL;
+      if (a === 'close') return closeBreakdown();
+      if (a === 'explain') m.explain = !m.explain;
+      if (a === 'ai') m.ai = !m.ai;
+      if (a === 'summary' || a === 'granular') m.view = a;
+      if (a === 'csv'){
+        const q = v => v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+        const csv = [m.spec.cols, ...m.spec.rows].map(r => r.map(q).join(',')).join('\n');
+        const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+        el.download = `ayp_${m.spec.file}${FILTER.lga ? '_' + FILTER.lga : ''}.csv`; document.body.appendChild(el); el.click(); el.remove(); return;
+      }
+      if (a === 'pdf'){
+        const v = m.view; $('#bdSum').hidden = false; $('#bdGran').hidden = false;
+        document.body.classList.add('printing');
+        const done = () => { document.body.classList.remove('printing'); removeEventListener('afterprint', done); m.view = v; drawModal(); };
+        addEventListener('afterprint', done); window.print(); return;
+      }
+      drawModal();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#bdWrap').hidden) closeBreakdown(); });
+  }
+  MODAL = {key, spec:specFor(key), view:'summary', explain:false, ai:false, opener:document.activeElement};
+  drawModal(); box.hidden = false; document.body.style.overflow = 'hidden';
+  $('#bd [data-bd="close"]').focus();
+}
+function closeBreakdown(){ $('#bdWrap').hidden = true; document.body.style.overflow = ''; if (MODAL && MODAL.opener) MODAL.opener.focus(); }
+
+/* ---------- pages ---------- */
+const scoreOf = k => { const r = k.good + k.fair + k.poor; return r ? Math.round((k.good * 100 + k.fair * 50) / r) : null; };
+const scoreCell = v => v == null ? '<span class="sm">—</span>' : `<span class="score"><span class="m"><span style="width:${v}%"></span></span>${v}</span>`;
+/* how far an indicator sits from its "on track" threshold: 1 = at target, <1 = short of it */
+const ratio = i => i.rule[0] === 'higher' ? i.pct / i.rule[1] : i.pct <= 0 ? 9 : i.rule[1] / i.pct;
+const target = i => i.rule[0] === 'higher' ? `target ≥${i.rule[1]}%` : `target <${i.rule[1]}%`;
+function prow(i){
+  return `<a class="prow" href="#${i.domain}"><span class="dn" title="Domain ${domNo(i.domain)}">${domNo(i.domain)}</span>
+    <span><span class="nm" style="display:block">${esc(i.name)}</span><span class="sm" style="font-size:12px;color:var(--muted)">${target(i)}${i.dummy ? ' · dummy' : ''}</span></span>
+    <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="pv">${fmtP(i.pct)}</span>${chip(i.status)}</span></a>`;
+}
+function summaryPage(){
+  const c = count(IND), rated = c.good + c.fair + c.poor, nDummy = IND.filter(i => i.dummy).length, withData = IND.length - c.nodata - nDummy;
+  const domStats = DOMS.map(d => { const l = domInd(d.id), k = count(l); return {d, l, k, rated:k.good+k.fair+k.poor, score:scoreOf(k)}; });
+  const worst = domStats.filter(s => s.rated).sort((a,b) => a.score - b.score)[0];
+  const best = domStats.filter(s => s.rated).sort((a,b) => b.score - a.score)[0];
+  const lagging = IND.filter(i => i.status === 'poor' || i.status === 'fair').sort((a,b) => ratio(a) - ratio(b)).slice(0, 6);
+  const leading = IND.filter(i => i.status === 'good').sort((a,b) => ratio(b) - ratio(a)).slice(0, 6);
+  const overall = scoreOf(c);
+  const ins = [
+    `Overall scorecard score is ${overall} out of 100: ${c.good} of ${rated} rated indicators on track, ${c.fair} need attention, ${c.poor} off track.`,
+    `${esc(best.d.name)} scores highest (${best.score}); ${esc(worst.d.name)} scores lowest (${worst.score}).`,
+    `Furthest from target: ${lagging.slice(0,3).map(i => `${esc(i.name.charAt(0).toLowerCase() + i.name.slice(1))} (${fmtP(i.pct)})`).join('; ')}.`,
+    `${withData} of ${IND.length} indicators have real figures; ${nDummy} blank ones are filled with dummy values for this proof of concept.`,
+  ];
+  const other = k => k.check + k.context + k.nodata;
+  return `<main id="pg-summary" hidden>
+  ${header('Scorecard summary', `Lagos State · adolescents and young people aged 10–24 · ${D.period} · ${IND.length} indicators across 6 domains`, 'grid', ins)}
+  <section><div class="sh"><div><h2>Headlines</h2><div class="sub">Status counts across all six domains. Click a card to open its breakdown.</div></div></div>
+  <div class="grid g-kpi">
+    ${kpi('Scorecard score', `${overall}<span style="font-size:16px;color:var(--muted);font-weight:700"> /100</span>`, 'On track = 100, needs attention = 50, off track = 0', 'var(--accent)', 'var(--acc-t)', 'grid', 'kpi:score')}
+    ${kpi('Indicators tracked', IND.length, `${withData} real · ${nDummy} dummy`, '#3B8FD4', 'var(--blue-t)', 'list', 'kpi:all')}
+    ${kpi('On track', c.good, `of ${rated} rated indicators`, ST.good.hex, ST.good.tint, 'check', 'kpi:good')}
+    ${kpi('Needs attention', c.fair, `of ${rated} rated indicators`, '#E0902B', ST.fair.tint, 'bang', 'kpi:fair')}
+    ${kpi('Off track', c.poor, `of ${rated} rated indicators`, ST.poor.hex, ST.poor.tint, 'x', 'kpi:poor')}
+  </div></section>
+  <section><div class="sh"><div><h2>Scorecard by domain</h2><div class="sub">Each domain's status counts and score. Click a row to open the domain.</div></div>
+    <div class="legend">${['good','fair','poor','check','context'].map(k => `<span><span class="sw" style="background:${ST[k].hex}"></span>${ST[k].label}</span>`).join('')}</div></div>
+  <div class="tblwrap"><table><thead><tr><th>Domain</th><th class="c">Indicators</th><th style="min-width:160px">Status mix</th><th class="c">On track</th><th class="c">Needs attention</th><th class="c">Off track</th><th class="c">Other</th><th>Score</th></tr></thead><tbody>
+  ${domStats.map(({d,l,k,score}) => `<tr class="link" data-href="${d.id}"><td><a href="#${d.id}" style="color:inherit;text-decoration:none;font-weight:700"><span class="sm" style="font-weight:600">Domain ${domNo(d.id)}</span><br>${esc(d.name)}</a></td>
+    <td class="c">${l.length}<div class="sm">${l.filter(i => !i.dummy && i.pct != null).length} real${l.some(i => i.dummy) ? ` · ${l.filter(i => i.dummy).length} dummy` : ''}</div></td>
+    <td style="vertical-align:middle">${segMini(l)}</td><td class="c">${k.good || '–'}</td><td class="c">${k.fair || '–'}</td><td class="c">${k.poor || '–'}</td><td class="c">${other(k) || '–'}</td><td style="vertical-align:middle">${scoreCell(score)}</td></tr>`).join('')}
+  <tr><td style="font-weight:800">All domains</td><td class="c" style="font-weight:700">${IND.length}</td><td style="vertical-align:middle">${segMini(IND)}</td><td class="c" style="font-weight:700">${c.good}</td><td class="c" style="font-weight:700">${c.fair}</td><td class="c" style="font-weight:700">${c.poor}</td><td class="c" style="font-weight:700">${other(c)}</td><td style="vertical-align:middle">${scoreCell(overall)}</td></tr>
+  </tbody></table></div>
+  <div class="sub">Other = context-only indicators (no target) and values flagged “Check data”. Score = average of rated indicators, where on track = 100, needs attention = 50 and off track = 0.</div></section>
+  <section><div class="grid g-2">
+    <div class="panel"><h2 style="font-size:17px">Furthest from target</h2><div class="sub" style="margin-bottom:6px">Off-track and needs-attention indicators, largest gap first.</div><div class="plist">${lagging.map(prow).join('')}</div></div>
+    <div class="panel"><h2 style="font-size:17px">Performing well</h2><div class="sub" style="margin-bottom:6px">On-track indicators, furthest past target first.</div><div class="plist">${leading.map(prow).join('')}</div></div>
+  </div></section>
+  ${mapSection('map-summary', 'all')}
+  <details class="all"><summary><span>All ${IND.length} indicators<span class="sub" style="display:block;font-weight:500">Full table with numerators, denominators, status and sources</span></span><span class="chev">${ico('chev',20)}</span></summary>
+  <section><div class="tabs" id="flt">${['all', ...ORDER.filter(k => c[k])].map((k,ix) => `<button class="tab${ix?'':' on'}" data-f="${k}">${k==='all'?'All':ST[k].label} (${k==='all'?IND.length:c[k]})</button>`).join('')}</div>
+  <div id="alltbl">${table(IND, true)}</div></section></details>
+  ${footer()}
+  </main>`;
+}
+function domainPage(d){
+  const l = domInd(d.id), k = count(l), rated = k.good + k.fair + k.poor;
+  const gaps = l.filter(i => i.status === 'nodata' || i.dummy);
+  const best = l.filter(i => i.status === 'good'), bad = l.filter(i => i.status === 'poor');
+  const ins = [];
+  if (rated) ins.push(`${k.good} of ${rated} rated indicators are on track${k.poor ? `, ${k.poor} off track` : ''}${k.fair ? ` and ${k.fair} need attention` : ''}.`);
+  if (best.length) ins.push(`On track: ${best.map(i => `${esc(i.name)} (${fmtP(i.pct)})`).join('; ')}.`);
+  if (bad.length) ins.push(`Off track: ${bad.map(i => `${esc(i.name)} (${fmtP(i.pct)})`).join('; ')}.`);
+  l.filter(i => i.status === 'check').forEach(i => ins.push(`${esc(i.name)} reads ${fmtP(i.pct)}: ${esc(i.note.toLowerCase())}`));
+  if (gaps.length) ins.push(`${gaps.length} indicator${gaps.length>1?'s have':' has'} no real figures yet (dummy values shown).`);
+  return `<main id="pg-${d.id}" hidden>
+  ${header(`Domain ${domNo(d.id)} · ${esc(d.name)}`, `Lagos State · ${D.period} · ${l.length} indicator${l.length>1?'s':''} · ${l.length - gaps.length} with real figures`, d.icon, ins)}
+  ${gaps.length ? `<div class="notice"><b>Awaiting data</b> · these indicators have no usable figures in the workbook; dummy values are shown until real data arrives.<div>${gaps.map(i => `<span class="tag" title="${esc(i.note)}">${esc(i.name)}</span>`).join('')}</div></div>` : ''}
+  <section><div class="sh"><div><h2>Indicators</h2><div class="sub">Bar colour shows status; dark ticks mark the band thresholds. Click a card for its LGA breakdown.</div></div><div style="min-width:260px;flex:0 1 360px">${segBar(l)}</div></div>
+  <div class="grid g-card">${l.map(indCard).join('')}</div></section>
+  ${mapSection('map-' + d.id, d.id)}
+  <section><div class="sh"><div><h2>Indicator details</h2><div class="sub">Definitions, figures and the comments recorded in the workbook.</div></div></div>${table(l, false)}</section>
+  ${footer()}
+  </main>`;
+}
+function footer(){
+  return `<div class="foot">Source: ${esc(D.source)} (sheets DOM 1–DOM 6); LGA boundaries: lga_15042026, Lagos State only. Values are numerator ÷ denominator × 100, recalculated from the domain sheets.
+  Status bands come from each domain sheet; where a sheet gives none, the Domain 1 scorecard band (&lt;50% · 50–79% · ≥80%) is applied and marked “scorecard default”. Values above 100% are flagged “Check data” rather than rated.</div>`;
+}
+
+/* ---------- mount ---------- */
+$('#nav').innerHTML = `<div class="brand">AYP Scorecard</div><div class="brand-sub">Lagos State · Adolescent &amp; Young People Health, ${D.period}</div>
+  <a class="nv" href="#summary" data-nav="summary"><span class="n">${ico('grid',13)}</span><span>Summary</span></a>
+  <div class="nav-sep">Domains</div>
+  ${DOMS.map((d,ix) => `<a class="nv" href="#${d.id}" data-nav="${d.id}"><span class="n">${ix+1}</span><span>${esc(d.name)}</span></a>`).join('')}
+  <div class="nav-sep">Manage</div>
+  <a class="nv" href="admin.html"><span class="n">${ico('lock',13)}</span><span>Admin console</span></a>
+  <div class="nav-foot">${nOvr ? `${nOvr} indicator${nOvr>1?'s':''} updated from admin<br>` : ''}${IND.length} indicators · 20 LGAs<br>Data: ${esc(D.source)}</div>`;
+let mapsReady = {};
+function mount(keep){
+  IND = applyFilter();
+  const y = scrollY;
+  $('#pages').innerHTML = summaryPage() + DOMS.map(domainPage).join('');
+  mapsReady = {}; route(); if (keep) scrollTo(0, y);
+}
+function route(){
+  const id = (location.hash || '#summary').slice(1);
+  const page = document.getElementById('pg-' + id) ? id : 'summary';
+  document.querySelectorAll('main').forEach(m => m.hidden = m.id !== 'pg-' + page);
+  document.querySelectorAll('[data-nav]').forEach(a => { a.classList.toggle('on', a.dataset.nav === page); a.toggleAttribute('aria-current', a.dataset.nav === page); });
+  const mid = 'map-' + page;
+  if (document.getElementById(mid) && !mapsReady[mid]){ initMap(mid); mapsReady[mid] = true; }
+  window.scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+document.addEventListener('change', e => { const f = e.target.closest('[data-flt]'); if (!f) return; FILTER[f.dataset.flt] = f.value; saveFilter(); mount(true); });
+document.addEventListener('keydown', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); openBreakdown(o.dataset.open); } });
+document.addEventListener('click', e => {
+  if (e.target.closest('[data-flt-clear]')){ FILTER.lga = ''; saveFilter(); mount(true); return; }
+  const o = e.target.closest('[data-open]'); if (o){ openBreakdown(o.dataset.open); return; }
+  const t = e.target.closest('[data-toggle]');
+  if (t){ const box = document.getElementById(t.dataset.toggle), open = box.hidden; box.hidden = !open; t.setAttribute('aria-expanded', open); t.querySelector('span').textContent = open ? 'Hide quick insights' : 'Show quick insights'; }
+  const tr = e.target.closest('tr[data-href]'); if (tr && !e.target.closest('a')) location.hash = tr.dataset.href;
+  const f = e.target.closest('#flt [data-f]');
+  if (f){ document.querySelectorAll('#flt .tab').forEach(b => b.classList.toggle('on', b === f)); const k = f.dataset.f; $('#alltbl').innerHTML = table(k === 'all' ? IND : IND.filter(i => i.status === k), true); }
+});
+mount(false);
+})();
+</script>
+</body>
+</html>
