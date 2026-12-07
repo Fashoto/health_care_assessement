@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
 <script src="appearance.js"></script>
+<script src="auth.js"></script>
 <style>
 [hidden]{display:none!important}
 .login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
@@ -42,7 +43,8 @@ pre.code{background:#0F172A;color:#E2E8F0;border-radius:14px;padding:14px;overfl
 td .in{min-height:36px;font-size:13px;border-radius:9px}
 .csearch{display:flex;align-items:center;gap:12px;max-width:640px;min-height:52px;padding:0 16px;border:1px solid var(--ins-line);border-radius:16px;background:var(--surface);color:var(--muted)}
 .csearch input{flex:1;border:0;background:none;font:inherit;font-size:16px;color:var(--ink);min-height:48px}.csearch input:focus{outline:none}.csearch:focus-within{outline:3px solid var(--ins-line)}
-.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px}
+.cgrid{display:flex;flex-wrap:wrap;gap:16px}.cgrid>*{flex:1 1 180px}
+@media(max-width:520px){.cgrid>*{flex-basis:140px}.ccard{padding:16px 10px}.cico{width:52px;height:52px}.log div{grid-template-columns:1fr;gap:2px}.fgrid{grid-template-columns:1fr}}
 .ccard{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 14px;border:1px solid var(--ins-line);border-radius:20px;background:var(--surface);cursor:pointer;text-align:center;transition:box-shadow .15s,transform .15s}
 .ccard:hover{box-shadow:var(--shadow2);transform:translateY(-2px)}
 .cico{width:64px;height:64px;border-radius:16px;border:1px solid var(--ins-line);display:flex;align-items:center;justify-content:center;margin-bottom:6px;background:var(--surface)}
@@ -57,12 +59,22 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
   <form id="loginForm" autocomplete="on">
     <div style="display:flex;align-items:center;gap:12px"><div class="hicon" style="width:44px;height:44px;border-radius:13px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
     <div style="flex:1"><h1 style="font-size:22px">Admin console</h1><div class="sub">Lagos AYP Health Scorecard</div></div><span id="apLogin"></span></div>
+    <div class="notice" id="nextMsg" hidden style="font-size:13px">Sign in to view the dashboard.</div>
     <label class="f">Username<input class="in" id="lu" name="username" autocomplete="username" required></label>
     <label class="f">Password<input class="in" id="lp" name="password" type="password" autocomplete="current-password" required></label>
     <div class="err" id="lerr" role="alert"></div>
     <button class="btn pri" type="submit">Sign in</button>
     <a href="dashboard.html" style="font-size:13px;color:var(--accent-d);text-align:center">Back to dashboard</a>
-    <div class="notice" style="font-size:12px">Proof of concept: this sign-in runs in the browser only. Use a server-side login before real deployment.</div>
+    <div class="notice" style="font-size:12px">Accounts are created by the admin team under <b>Users</b>. Proof of concept: this sign-in runs in the browser only. Use a server-side login before real deployment.</div>
+  </form>
+  <form id="pwForm" hidden>
+    <div><h1 style="font-size:22px">Set a new password</h1><div class="sub" id="pwWho"></div></div>
+    <div class="notice" style="font-size:13px">Your account was created (or reset) by the admin team with a temporary password. Choose your own to continue.</div>
+    <label class="f">New password<input class="in" id="pw1" type="password" autocomplete="new-password" minlength="8" required></label>
+    <label class="f">Repeat new password<input class="in" id="pw2" type="password" autocomplete="new-password" minlength="8" required></label>
+    <div class="err" id="pwerr" role="alert"></div>
+    <button class="btn pri" type="submit">Save and continue</button>
+    <button class="btn" type="button" id="pwCancel">Sign out</button>
   </form>
 </div>
 
@@ -77,6 +89,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
     <a class="nv" href="#api" data-nav="api"><span class="n">6</span><span>Data API</span></a>
     <a class="nv" href="#log" data-nav="log"><span class="n">7</span><span>Activity log</span></a>
     <a class="nv" href="#settings" data-nav="settings"><span class="n">8</span><span>Settings</span></a>
+    <a class="nv" href="#users" data-nav="users" id="navUsers"><span class="n">9</span><span>Users</span></a>
     <div class="nav-sep">Go to</div>
     <a class="nv" href="dashboard.html"><span class="n">←</span><span>Dashboard</span></a><a class="nv" href="index.html"><span class="n">⌂</span><span>Home</span></a>
     <div class="nav-foot"><span id="who"></span><br><button class="btn sm" id="signout" style="margin-top:8px;background:transparent;color:var(--nav-ink);border-color:rgba(255,255,255,.25)">Sign out</button></div>
@@ -91,15 +104,10 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 <script>
 {
 /* ---------------- auth (client-side, proof of concept) ---------------- */
-const CRED_SHA256 = 'f6933e7a1828aa78b39e28640fc814cb87d27fb5f3ed7e9d5bebe1e4ae4676fc'; // sha256("usertest:admintestpp")
-const SESSION_HOURS = 8;
+/* accounts and sessions live in auth.js; the built-in admin is usertest / admintestpp */
+const session = () => Auth.session();
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function sha256(t){
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
-}
-const session = () => { try { const s = JSON.parse(sessionStorage.getItem('ayp.session')); return s && s.exp > Date.now() ? s : null; } catch (e) { return null; } };
 
 /* ---------------- storage ---------------- */
 const store = {
@@ -400,10 +408,75 @@ const PANES = {
       <label class="f">DHIS2 org unit UID for Lagos State<input class="in mono" name="ou" value="${esc(st.ou || '')}" placeholder="e.g. a 11-character UID"></label>
       <label class="f">Request timeout (seconds)<input class="in" name="timeout" type="number" min="3" max="120" value="${esc(st.timeout || 15)}"></label>
       <div style="display:flex;align-items:flex-end"><button class="btn pri" type="submit">Save settings</button></div></form></div>
-    <section><div class="sh"><div><h2>Reset</h2><div class="sub">Clears sources, credentials, mappings, uploads, published values and the log in this browser.</div></div></div>
+    <section><div class="sh"><div><h2>Reset</h2><div class="sub">Clears sources, credentials, mappings, uploads, published values and the log in this browser. User accounts are kept.</div></div></div>
     <div class="row"><button class="btn danger" data-act="reset">Reset admin data…</button></div></section>`;
   },
+  users(){
+    const me = session().user, l = Auth.users();
+    const roleChip = r => `<span class="badge ${r === 'admin' ? 'b-new' : r === 'editor' ? 'b-ok' : ''}">${Auth.ROLES[r].label}</span>`;
+    const stat = u => !u.active ? '<span class="badge b-bad">Disabled</span>' : u.mustChange ? '<span class="badge b-warn">Must set password</span>' : '<span class="badge b-ok">Active</span>';
+    return `${head('Users', 'Create sign-in accounts for the team and choose what each person can do')}
+    <div class="notice poc"><b>Proof of concept</b> · accounts are saved in this browser only (localStorage), so an account created here works only on this computer and browser. Production needs server-side accounts.</div>
+    <div class="grid g-kpi">${Object.entries(Auth.ROLES).map(([k, r]) => kpi(r.label, l.filter(u => u.role === k).length, r.desc, k === 'admin' ? '#3B8FD4' : k === 'editor' ? '#2E9E78' : '#8A94A6')).join('')}</div>
+    <div class="panel row" style="justify-content:space-between"><label class="row" style="gap:10px;cursor:pointer;font-size:14px"><input type="checkbox" id="reqLogin" ${Auth.requireLogin ? 'checked' : ''} style="width:20px;height:20px">
+      <span><b>Require sign-in to view the dashboard</b><br><span class="sub">When on, anyone opening the dashboard must sign in with an account from this list (any role).</span></span></label></div>
+    <div class="row"><button class="btn pri" data-act="user-new">+ Create user</button><span class="sub">${l.length} account${l.length > 1 ? 's' : ''} · ${l.filter(u => u.active).length} active</span></div>
+    <div class="tblwrap"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Created</th><th>Last sign-in</th><th>Actions</th></tr></thead><tbody>
+    ${l.map(u => `<tr><td><b>${esc(u.name)}</b>${u.user === me ? ' <span class="sub">(you)</span>' : ''}<div class="sm mono">${esc(u.user)}</div></td><td>${roleChip(u.role)}</td><td>${stat(u)}</td>
+      <td>${u.created ? fmtT(u.created) : 'Built in'}<div class="sm">${u.by && u.by !== 'system' ? 'by ' + esc(u.by) : ''}</div></td><td>${fmtT(u.last)}</td>
+      <td><div class="row" style="gap:6px"><button class="btn sm" data-act="user-edit" data-id="${esc(u.user)}">Edit</button><button class="btn sm" data-act="user-pw" data-id="${esc(u.user)}">Reset password</button>
+      ${u.user !== me ? `<button class="btn sm" data-act="user-toggle" data-id="${esc(u.user)}">${u.active ? 'Disable' : 'Enable'}</button><button class="btn sm danger" data-act="user-del" data-id="${esc(u.user)}">Remove</button>` : ''}</div></td></tr>`).join('')}
+    </tbody></table></div>`;
+  },
 };
+/* ---------------- user dialogs ---------------- */
+const genPw = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(12))].map(x => c[x % c.length]).join(''); };
+function userDialog(id){
+  const u = id ? Auth.find(id) : null, roleOpts = sel => Object.entries(Auth.ROLES).map(([k, r]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${r.label}: ${r.desc}</option>`).join('');
+  $('#dlgBody').innerHTML = `<h2>${u ? 'Edit user' : 'Create user'}</h2>
+  <form id="userForm" class="fgrid">
+    <label class="f">Username<input class="in mono" name="user" ${u ? `value="${esc(u.user)}" disabled` : 'required pattern="[A-Za-z0-9._\\-]{3,32}" placeholder="e.g. a.bello"'} autocomplete="off"></label>
+    <label class="f">Full name<input class="in" name="name" value="${esc(u ? u.name : '')}" placeholder="e.g. Aisha Bello" required></label>
+    <label class="f" style="grid-column:1/-1">Role<select class="in" name="role">${roleOpts(u ? u.role : 'viewer')}</select></label>
+    ${u ? '' : `<label class="f" style="grid-column:1/-1">Temporary password<span class="row" style="flex-wrap:nowrap"><input class="in mono" name="pw" minlength="8" required value="${genPw()}" autocomplete="new-password"><button class="btn" type="button" data-gen>Generate</button></span></label>
+    <label class="row" style="grid-column:1/-1;gap:8px;font-size:13px"><input type="checkbox" name="must" checked> Ask them to set their own password at first sign-in</label>`}
+    <div class="err" id="uerr" style="grid-column:1/-1" role="alert"></div>
+    <div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">${u ? 'Save changes' : 'Create user'}</button></div>
+  </form>`;
+  const f = $('#userForm');
+  if (!u) f.querySelector('[data-gen]').onclick = () => f.pw.value = genPw();
+  f.onsubmit = async e => { e.preventDefault();
+    try {
+      if (u){ Auth.update(u.user, {name:f.name.value.trim() || u.user, role:f.role.value}); log('info', `${session().user} updated user “${u.user}” (${Auth.ROLES[f.role.value].label}).`); $('#dlg').close(); render(); toast('User updated.'); return; }
+      const name = await Auth.create({user:f.user.value, name:f.name.value, role:f.role.value, password:f.pw.value, mustChange:f.must.checked}, session().user);
+      log('info', `${session().user} created user “${name}” (${Auth.ROLES[f.role.value].label}).`); render();
+      credDialog('User created', name, f.pw.value, f.must.checked);
+    } catch (err) { $('#uerr').textContent = err.message; } };
+  $('#dlg').open || $('#dlg').showModal();
+}
+function pwDialog(id){
+  const u = Auth.find(id), self = id === session().user;
+  $('#dlgBody').innerHTML = `<h2>Reset password</h2><div class="sub">${esc(u.name)} · <span class="mono">${esc(u.user)}</span></div>
+  <form id="pwReset" class="fgrid">
+    <label class="f" style="grid-column:1/-1">New password<span class="row" style="flex-wrap:nowrap"><input class="in mono" name="pw" minlength="8" required value="${self ? '' : genPw()}" autocomplete="new-password"><button class="btn" type="button" data-gen>Generate</button></span></label>
+    ${self ? '' : '<label class="row" style="grid-column:1/-1;gap:8px;font-size:13px"><input type="checkbox" name="must" checked> Ask them to set their own password at next sign-in</label>'}
+    <div class="err" id="uerr" style="grid-column:1/-1" role="alert"></div>
+    <div class="row" style="grid-column:1/-1;justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Set password</button></div></form>`;
+  const f = $('#pwReset'); f.querySelector('[data-gen]').onclick = () => f.pw.value = genPw();
+  f.onsubmit = async e => { e.preventDefault(); const must = !!(f.must && f.must.checked);
+    try { await Auth.setPassword(u.user, f.pw.value, must); log('warn', `${session().user} reset the password for “${u.user}”.`); render();
+      if (self){ $('#dlg').close(); toast('Password changed.'); } else credDialog('Password reset', u.user, f.pw.value, must);
+    } catch (err) { $('#uerr').textContent = err.message; } };
+  $('#dlg').showModal();
+}
+function credDialog(title, user, pw, must){
+  const txt = `Lagos AYP Scorecard\nSign in: ${location.href.split('#')[0].split('?')[0]}\nUsername: ${user}\nPassword: ${pw}${must ? '\nYou will be asked to set your own password.' : ''}`;
+  $('#dlgBody').innerHTML = `<h2>${esc(title)}</h2><div class="sub">Share these details with the person. The password is not shown again.</div>
+  <pre class="code" style="white-space:pre-wrap">${esc(txt)}</pre>
+  <div class="row" style="justify-content:flex-end"><button class="btn" id="credCopy">Copy details</button><button class="btn pri" data-close>Done</button></div>`;
+  $('#credCopy').onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('Copied.'); } catch (e) { toast('Copy was blocked: select the text and copy it instead.'); } };
+  $('#dlg').open || $('#dlg').showModal();
+}
 const logRow = l => `<div><span class="sub">${fmtT(l.at)}</span><span>${l.level === 'error' ? '<span class="badge b-bad">error</span>' : l.level === 'warn' ? '<span class="badge b-warn">warn</span>' : '<span class="badge">info</span>'}</span><span>${esc(l.msg)}</span></div>`;
 
 function feed(){
@@ -508,7 +581,7 @@ function download(name, text, type){
 }
 
 /* ---------------- routing & events ---------------- */
-const page = () => { const h = location.hash.slice(1); return PANES[h] ? h : 'overview'; };
+const page = () => { const h = location.hash.slice(1); return typeof PANES[h] === 'function' && (h !== 'users' || Auth.ROLES[session().role].users) ? h : 'overview'; };
 function render(){
   const p = page();
   $('#main').innerHTML = PANES[p]();
@@ -522,6 +595,7 @@ function render(){
   if (p === 'settings') $('#setForm').onsubmit = e => { e.preventDefault(); const f = e.target;
     store.set('settings', {period:f.period.value.trim(), ou:f.ou.value.trim(), timeout:Math.min(120, Math.max(3, +f.timeout.value || 15))});
     log('info', 'Settings saved.'); toast('Settings saved.'); };
+  if (p === 'users') $('#reqLogin').onchange = e => { Auth.requireLogin = e.target.checked; log('info', `${session().user} turned dashboard sign-in ${e.target.checked ? 'on' : 'off'}.`); toast(e.target.checked ? 'The dashboard now asks for sign-in.' : 'The dashboard is open without sign-in.'); };
   if (p === 'sync' && $('#selAll')) $('#selAll').onchange = e => document.querySelectorAll('[data-pub]').forEach(c => c.checked = e.target.checked);
 }
 document.addEventListener('change', e => {
@@ -536,6 +610,11 @@ document.addEventListener('click', async e => {
   if (e.target.closest('[data-close]')){ $('#dlg').close(); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, id = b.dataset.id;
+  if (act === 'user-new') userDialog();
+  if (act === 'user-edit') userDialog(id);
+  if (act === 'user-pw') pwDialog(id);
+  if (act === 'user-toggle'){ const u = Auth.find(id); try { Auth.update(id, {active:!u.active}); log('warn', `${session().user} ${u.active ? 'disabled' : 'enabled'} user “${id}”.`); render(); } catch (err) { toast(err.message); } }
+  if (act === 'user-del') confirmDlg(`Remove the account “${id}”? They will no longer be able to sign in.`, () => { try { Auth.remove(id); log('warn', `${session().user} removed user “${id}”.`); render(); } catch (err) { toast(err.message); } });
   if (act === 'src-new') srcDialog(null, b.dataset.type);
   if (act === 'src-edit') srcDialog(id);
   if (act === 'src-del'){ const s = store.get('sources', []).find(x => x.id === id);
@@ -560,24 +639,37 @@ document.addEventListener('click', async e => {
   if (act === 'api-dl') download('ayp_scorecard.json', JSON.stringify(feed(), null, 2), 'application/json');
   if (act === 'log-clear') confirmDlg('Clear the activity log?', () => { store.set('log', []); render(); });
   if (act === 'reset') confirmDlg('Reset all admin data in this browser? Sources, credentials, mappings, uploads, published values and the log are deleted.', () => {
-    Object.keys(localStorage).filter(k => k.startsWith('ayp.')).forEach(k => localStorage.removeItem(k)); seed(); render(); toast('Admin data reset.'); });
+    Object.keys(localStorage).filter(k => k.startsWith('ayp.') && !['ayp.users', 'ayp.requireLogin', 'ayp.ui'].includes(k)).forEach(k => localStorage.removeItem(k)); seed(); render(); toast('Admin data reset.'); });
 });
-addEventListener('hashchange', () => session() ? render() : showLogin());
+addEventListener('hashchange', () => session() && !session().mustChange ? render() : enter());
 
 $('#apLogin').innerHTML = Appearance.button();
-function showLogin(){ $('#appView').hidden = true; $('#loginView').hidden = false; $('#lu').focus(); }
-function showApp(){ const s = session(); $('#loginView').hidden = true; $('#appView').hidden = false; $('#who').textContent = 'Signed in as ' + s.user; seed(); render(); }
+const NEXT = (() => { const n = new URLSearchParams(location.search).get('next') || ''; return /^dashboard\.html(#[\w-]*)?$/.test(n) ? n : ''; })();
+function showLogin(){ $('#appView').hidden = true; $('#loginView').hidden = false; $('#loginForm').hidden = false; $('#pwForm').hidden = true; $('#lu').focus();
+  $('#nextMsg').hidden = !NEXT; }
+function showPwChange(s){ $('#appView').hidden = true; $('#loginView').hidden = false; $('#loginForm').hidden = true; $('#pwForm').hidden = false; $('#pwWho').textContent = `${s.name} · ${s.user}`; $('#pw1').focus(); }
+function enter(){
+  const s = session(); if (!s) return showLogin();
+  if (s.mustChange) return showPwChange(s);
+  if (NEXT || !Auth.ROLES[s.role].console){ location.replace(NEXT || 'dashboard.html'); return; }
+  $('#loginView').hidden = true; $('#appView').hidden = false; $('#who').textContent = `Signed in as ${s.name} (${Auth.ROLES[s.role].label})`;
+  $('#navUsers').hidden = !Auth.ROLES[s.role].users; seed(); render();
+}
 $('#loginForm').onsubmit = async e => {
   e.preventDefault();
   const u = $('#lu').value.trim(), p = $('#lp').value;
-  if (!window.crypto || !crypto.subtle){ $('#lerr').textContent = 'This browser cannot check the password here. Open the page over https or localhost.'; return; }
-  if (await sha256(u + ':' + p) === CRED_SHA256){
-    sessionStorage.setItem('ayp.session', JSON.stringify({user:u, exp:Date.now() + SESSION_HOURS * 3600e3}));
-    $('#lp').value = ''; $('#lerr').textContent = ''; log('info', `${u} signed in.`); showApp();
-  } else { $('#lerr').textContent = 'Wrong username or password.'; $('#lp').value = ''; $('#lp').focus(); }
+  try { const s = await Auth.signIn(u, p); $('#lp').value = ''; $('#lerr').textContent = ''; log('info', `${s.user} signed in.`); enter(); }
+  catch (err) { $('#lerr').textContent = err.message; $('#lp').value = ''; $('#lp').focus(); }
 };
-$('#signout').onclick = () => { const s = session(); sessionStorage.removeItem('ayp.session'); if (s) log('info', `${s.user} signed out.`); showLogin(); };
-session() ? showApp() : showLogin();
+$('#pwForm').onsubmit = async e => {
+  e.preventDefault(); const s = session(); if (!s) return showLogin();
+  if ($('#pw1').value !== $('#pw2').value){ $('#pwerr').textContent = 'The two passwords do not match.'; return; }
+  try { await Auth.setPassword(s.user, $('#pw1').value, false); $('#pw1').value = $('#pw2').value = ''; $('#pwerr').textContent = ''; log('info', `${s.user} set a new password.`); enter(); }
+  catch (err) { $('#pwerr').textContent = err.message; }
+};
+const signOut = () => { const s = session(); Auth.signOut(); if (s) log('info', `${s.user} signed out.`); showLogin(); };
+$('#signout').onclick = signOut; $('#pwCancel').onclick = signOut;
+enter();
 }
 </script>
 </body>

@@ -19,21 +19,24 @@ Needs `openpyxl` and `geopandas`. State values come from sheets `DOM 1`–`DOM 6
 
 ## Admin console (`admin.html`)
 
-Linked from the dashboard sidebar ("Admin console"). Proof-of-concept sign-in: `usertest` / `admintestpp`.
+Linked from the dashboard sidebar ("Admin console"). Built-in admin sign-in: `usertest` / `admintestpp`.
 
 - **Data services**: a searchable connector catalogue (CommCare, KoboToolbox, ODK Central, DHIS2, SurveyCTO, Google Sheets, Google Drive, Databricks, REST/Webhook, Excel/CSV); Google Drive and Databricks need the server-side connector. Add, edit, test and remove connections to DHIS2 (`/api/analytics`), KoboToolbox (`/api/v2/assets/{uid}/data/`), ODK Central (OData `Submissions?$count=true`), REST/JSON APIs, Google Sheets (published CSV) and Excel/CSV uploads.
 - **Indicator mapping**: choose a source and query for each indicator's numerator and denominator (or a fixed number), with a per-row **Try** button.
 - **Import Excel / CSV**: upload a file using the template (`indicator_id, numerator, denominator`), preview it, then load it.
 - **Sync & publish**: pull every mapped indicator, review the values, and publish them. The dashboard then shows published values in place of the build figures.
+- **Users** (admins only): create accounts for the team with a role: **Admin** (everything, including users), **Data manager** (the console without users) or **Viewer** (dashboard only). New accounts get a temporary password and must set their own at first sign-in. Admins can edit, reset passwords, disable or remove accounts; the last active admin cannot be removed. **Require sign-in to view the dashboard** makes the dashboard ask for an account. Accounts and sessions live in `auth.js`.
 - **Data API**: the scorecard as JSON, to copy or download. Also an activity log and settings (DHIS2 period, org unit UID, request timeout).
 
-**Before real use:** sign-in is checked in the browser against a SHA-256 hash, and everything (including source credentials) is stored in that browser's localStorage. Many platforms block direct browser calls (CORS). Production needs server-side authentication, secret storage, and a small backend connector that runs the sync and serves `/api/v1/scorecard`.
+**Before real use:** sign-in is checked in the browser against a salted SHA-256 hash, accounts exist only in the browser where they were created, and everything (including source credentials) is stored in that browser's localStorage. Many platforms block direct browser calls (CORS). Production needs server-side authentication, secret storage, and a small backend connector that runs the sync and serves `/api/v1/scorecard`.
 
 ## Appearance
 
 The palette button in each page header opens **Theme** (Bright, Warm Paper, Cool Slate, Sepia, High contrast; Dark, Midnight, Ocean, Midnight Solid) and **Text & font** (7 text sizes, 85–150%; Inter, Atkinson Hyperlegible, Lexend, Nunito, Source Sans 3, Noto Sans, Plus Jakarta Sans). Choices are saved in the browser and shared by the dashboard and admin console (`appearance.js`, theme variables in `styles.css`).
 
 ## Filters and breakdowns
+
+- **Expand and view details**: every chart section (headlines, scorecard by domain, LGA map, indicator cards, tables) has an expand button that opens it full screen (Esc to close). Each clickable card has a **View details** link, and the sections have a **View details** button that opens the breakdown window.
 
 - **State / LGA filter** (every page header): choosing an LGA switches all pages to that LGA's values (dummy LGA splits; HPV doses are real). Indicators with no LGA split keep the Lagos value and are tagged "State value". Only Lagos is loaded; other states appear as "not loaded".
 - **Breakdown window**: click a headline card or an indicator card. **Summary** shows tiles (by LGA or by domain), **Granular** shows the table, **Explain** describes the measure, **CSV** downloads the granular table, **PDF** prints the window. **AI summary** is shown as "not set up": it needs a server-side AI key.

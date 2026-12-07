@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
 <script src="appearance.js"></script>
+<script src="auth.js"></script>
 </head>
 <body>
 <div class="shell">
@@ -19,6 +20,9 @@
 <script src="data.js"></script>
 <script>
 (function(){
+/* Dashboard sign-in: on when an admin ticks "Require sign-in" under Admin console › Users. */
+const ME = Auth.session();
+if (Auth.requireLogin && (!ME || ME.mustChange)){ location.replace('admin.html?next=' + encodeURIComponent('dashboard.html' + location.hash)); return; }
 const D = window.SCORECARD;
 const BASE = D.indicators, DOMS = D.domains;
 let IND = BASE;
@@ -54,6 +58,8 @@ const ICONS = {
   map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z M9 4v14M15 6v14"/>', spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18"/>',
   list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   chev:'<path d="M6 9l6 6 6-6"/>',
+  expand:'<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>', collapse:'<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+  arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
   lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'
 };
 const ico = (k, s=18, w=2) => `<svg aria-hidden="true" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICONS[k]}</svg>`;
@@ -73,6 +79,9 @@ const domInd = id => IND.filter(i => i.domain === id);
 const domNo = id => DOMS.findIndex(d => d.id === id) + 1;
 
 /* ---------- shared pieces ---------- */
+/* Expand button for a chart section (full screen), plus an optional "View details" button that opens the breakdown window. */
+const xpTools = (details, extra='') => `<div class="xtools">${extra}${details ? `<button class="btn-o sm" data-open="${details}">${ico('list',16)} View details</button>` : ''}<button class="xbtn" data-x aria-label="Expand to full screen" title="Expand">${ico('expand',18)}</button></div>`;
+const viewMore = `<span class="cx">View details ${ico('arrow',14)}</span>`;
 function header(title, sub, icon, insights){
   const id = 'ins-' + Math.random().toString(36).slice(2,8);
   return `<header class="top"><div class="hl"><div class="hicon">${ico(icon,26)}</div><div><h1>${title}</h1><div class="sub">${sub}${FILTER.lga ? ` · <b style="color:var(--ink)">${esc(LGAN[FILTER.lga])} LGA</b>` : ''}</div></div></div>
@@ -82,7 +91,7 @@ function header(title, sub, icon, insights){
   <div class="insights" id="${id}" hidden><b>Quick insights</b><ul>${insights.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
 }
 function kpi(label, value, sub, color, tint, icon, open){
-  return `<div class="card${open ? ' clk' : ''}"${open ? ` data-open="${open}" role="button" tabindex="0" aria-label="${esc(label)}: open breakdown"` : ''}><span class="stripe" style="background:${color}"></span><span class="kt"><span>${label}</span><span class="kico" style="background:${tint};color:${color}">${ico(icon)}</span></span><div class="kv">${value}</div><div class="ks">${sub}</div></div>`;
+  return `<div class="card${open ? ' clk' : ''}"${open ? ` data-open="${open}" role="button" tabindex="0" aria-label="${esc(label)}: open breakdown"` : ''}><span class="stripe" style="background:${color}"></span><span class="kt"><span>${label}</span><span class="kico" style="background:${tint};color:${color}">${ico(icon)}</span></span><div class="kv">${value}</div><div class="ks">${sub}</div>${open ? viewMore : ''}</div>`;
 }
 function bullet(i){
   if (i.pct == null) return `<div class="bullet"></div><div class="scale"><span>No value</span></div>`;
@@ -103,7 +112,7 @@ function indCard(i){
     <div class="frac">${i.num != null ? fmtN(i.num) : '—'} of ${i.den != null ? fmtN(i.den) : '—'}</div>
     ${bullet(i)}
     <div class="band"><b>Bands</b> · ${esc(i.band)}${i.basis === 'default' ? ' <span title="No band in the sheet for this indicator; the Domain 1 scorecard band is applied.">(scorecard default)</span>' : i.basis === 'assumed' ? ' (domain band applied)' : ''}${i.source ? `<br><b>Source</b> · ${esc(i.source)}` : ''}</div>
-    ${i.note ? `<div class="note">${esc(i.note)}</div>` : ''}
+    ${viewMore}
   </article>`;
 }
 function segBar(list){
@@ -152,15 +161,15 @@ function mapSection(uid, scope){
   const ms = ALL_METRICS.filter(m => scope === 'all' || m.domain === scope);
   if (!ms.length) return '';
   const def = ms.find(m => m.k === 'hpv-doses') || ms[0];
-  return `<section><div class="sh"><div><h2>LGA map</h2><div class="sub">${scope === 'all' ? 'Pick any indicator with an LGA breakdown.' : 'Indicators in this domain with an LGA breakdown.'} Hover for figures; click an LGA to pin its profile.</div></div>
+  return `<section class="xp-able"><div class="sh"><div><h2>LGA map</h2><div class="sub">${scope === 'all' ? 'Pick any indicator with an LGA breakdown.' : 'Indicators in this domain with an LGA breakdown.'} Hover for figures; click an LGA to pin its profile.</div></div>
     <label style="display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);min-width:min(100%,340px)">Indicator
     <select data-sel style="min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;background:var(--surface);font:inherit;font-size:14px;color:var(--ink)">
-      ${ms.map(m => `<option value="${m.k}"${m === def ? ' selected' : ''}>${esc(m.label)}${m.real ? ' (real)' : ''}</option>`).join('')}</select></label></div>
+      ${ms.map(m => `<option value="${m.k}"${m === def ? ' selected' : ''}>${esc(m.label)}${m.real ? ' (real)' : ''}</option>`).join('')}</select></label>${xpTools('-')}</div>
   <div class="panel" id="${uid}" data-scope="${scope}" data-def="${def.k}">
     <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px"><div class="mtitle" style="font-weight:700;font-size:15px"></div><div class="mbadge"></div></div>
-    <div class="mapwrap"><div><div class="map"></div><div class="mlegend"></div></div>
+    <div class="mapwrap"><div><div class="map"></div><div class="mlegend"></div><div class="detail" style="display:block"></div></div>
     <div><div style="font-size:13px;font-weight:700;margin-bottom:8px" class="rtitle"></div><div class="rank"></div></div></div>
-    <div class="detail" style="display:block"></div></div>
+    </div>
   <div class="notice poc"><b>Proof of concept</b> · LGA values for the indicators are <b>dummy figures</b> generated around the state value. Only “HPV doses given” uses the real LGA figures from the workbook.</div></section>`;
 }
 function initMap(uid){
@@ -175,6 +184,8 @@ function initMap(uid){
     const br = [0.2,0.4,0.6,0.8].map(q => sorted[Math.floor(q*(sorted.length-1))]);
     const fill = k => metric.rated ? ST[metric.st(k)].hex : RAMP[br.filter(b => metric.v(k) > b).length];
     $('.mtitle', root).textContent = metric.label + (metric.real ? ' by LGA' : ' by LGA');
+    const dk = metric.ind ? metric.ind.id : metric.k === 'hpv-doses' && IND.some(i => i.id === 'd1-3') ? 'd1-3' : '';
+    const vd = root.parentElement.querySelector('.xtools [data-open]'); vd.dataset.open = 'ind:' + dk; vd.hidden = !dk;
     $('.mbadge', root).innerHTML = (metric.real ? realTag : dummyTag) + (metric.ind ? ` <span class="chip" style="padding:3px 10px">State ${fmtP(metric.ind.pct)}</span>` : '');
     $('.map', root).innerHTML = `<svg viewBox="0 0 ${PROJ.W} ${PROJ.H}" role="img" aria-label="Map of Lagos LGAs: ${esc(metric.label)}">${keys.map(k =>
       `<path d="${PATHS[k]}" style="fill:${fill(k)}" data-k="${k}" class="${sel===k?'sel':''}" tabindex="0" aria-label="${esc(LGAN[k])}: ${metric.fmt(metric.v(k))}"></path>`).join('')}</svg>`;
@@ -197,7 +208,7 @@ function initMap(uid){
     const rows = ms.filter(m => m.ind).map(m => { const r = m.row(sel); return `<tr><td>${esc(m.label)}</td><td class="r">${fmtN(r.num)}</td><td class="r">${fmtN(r.den)}</td><td class="r" style="font-weight:700">${fmtP(r.pct)}</td><td>${chip(r.status)}</td></tr>`; }).join('');
     box.innerHTML = `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px"><div style="font-weight:800;font-family:var(--head);font-size:17px">${esc(LGAN[sel])} LGA profile</div><button class="tab" data-close>Close</button></div>
       ${scope === 'all' || scope === 'd1' ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px">${[['HPV doses (real)', fmtN(h.total)], ['Age 9 · fixed', fmtN(h.fixed9)], ['Age 9 · outreach', fmtN(h.out9)], ['10–14 · fixed', fmtN(h.fixed1014)], ['10–14 · outreach', fmtN(h.out1014)]].map(([l,x]) => `<div><div class="l">${l}</div><div class="x">${x}</div></div>`).join('')}</div>` : ''}
-      ${rows ? `<div class="tblwrap"><table style="min-width:560px"><thead><tr><th>Indicator (dummy LGA values)</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
+      ${rows ? `<div class="tblwrap"><table class="ptbl" style="min-width:0"><thead><tr><th>Indicator (dummy LGA values)</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
   }
   selEl.addEventListener('change', () => { metric = ms.find(m => m.k === selEl.value); draw(); });
   root.addEventListener('click', e => {
@@ -257,29 +268,39 @@ function specFor(key){
       <p><b>Status bands:</b> ${esc(i.band)}${i.basis === 'default' ? ' (scorecard default; the sheet gives none)' : ''}. ${i.rule[0] === 'lower' ? 'Lower is better.' : i.rule[0] === 'higher' ? 'Higher is better.' : 'Not rated: no target or direction is set.'}</p>
       <p><b>Source:</b> ${esc(i.source || 'not recorded')}${i.comment ? `<br><b>Workbook comment:</b> ${esc(i.comment)}` : ''}${i.note ? `<br><b>Note:</b> ${esc(i.note)}` : ''}</p>
       <p>${b.lga ? 'LGA values are dummy figures for this proof of concept.' : 'This indicator is reported for the state only; there is no LGA breakdown.'}</p>`;
-    if (!b.lga) return {title:`${i.name}: state value`, sub:`${where === 'Lagos State' ? 'Lagos State' : 'Lagos State (no LGA breakdown)'} · ${D.period}`, explain,
+    const note = i.note || '';
+    if (!b.lga) return {note, title:`${i.name}: state value`, sub:`${where === 'Lagos State' ? 'Lagos State' : 'Lagos State (no LGA breakdown)'} · ${D.period}`, explain,
       tiles:[['Numerator', fmtN(b.num)], ['Denominator', fmtN(b.den)], ['Value', fmtP(b.pct)], ['Status', ST_LABEL(b.status)]],
       cols:['Area', 'Numerator', 'Denominator', 'Value (%)', 'Status'], rows:[['Lagos State', b.num, b.den, b.pct, ST_LABEL(b.status)]], file:i.id};
     const ks = Object.keys(b.lga).sort((x, y) => b.lga[y].pct - b.lga[x].pct);
-    return {title:`${i.name}: by LGA`, sub:`Breakdown from the indicator card · ${D.period} · LGA values are dummy${i.id === 'd1-3' ? ' (doses real)' : ''}`, explain,
+    return {note, title:`${i.name}: by LGA`, sub:`Breakdown from the indicator card · ${D.period} · LGA values are dummy${i.id === 'd1-3' ? ' (doses real)' : ''}`, explain,
       tiles:ks.map(k => [LGAN[k], fmtP(b.lga[k].pct), k === FILTER.lga]),
       cols:['LGA', 'Numerator', 'Denominator', 'Value (%)', 'Status'],
       rows:[['Lagos State (reported)', b.num, b.den, b.pct, ST_LABEL(b.status)], ...ks.map(k => [LGAN[k], b.lga[k].num, b.lga[k].den, b.lga[k].pct, ST_LABEL(b.lga[k].status)])], file:i.id + '_by_lga'};
   }
+  const lgaRows = D.lgas.slice().sort((a, b) => a.name.localeCompare(b.name)).map(l => {
+    const st = BASE.map(i => i.lga ? i.lga[l.key].status : i.status), k = {}; ORDER.forEach(x => k[x] = 0); st.forEach(x => k[x]++);
+    return {key:l.key, name:l.name, k, score:scoreOf(k)};
+  });
+  const lgaNote = 'LGA figures use each indicator’s (dummy) LGA value where one exists and the state value otherwise.';
   const doms = DOMS.map(d => { const l = IND.filter(i => i.domain === d.id), k = count(l); return {d, l, k, score:scoreOf(k)}; });
   const indRows = list => list.map(i => [i.id, `Domain ${domNo(i.domain)}`, i.name, i.num, i.den, i.pct, ST_LABEL(i.status), i.dummy ? 'dummy' : i.scope === 'state' ? 'state value' : 'workbook']);
   const indCols = ['ID', 'Domain', 'Indicator', 'Numerator', 'Denominator', 'Value (%)', 'Status', 'Origin'];
   if (id === 'score') return {title:'Scorecard score: by domain', sub:`${where} · ${D.period} · on track = 100, needs attention = 50, off track = 0`,
     explain:'<p>The score averages the rated indicators in each domain: on track counts 100, needs attention 50 and off track 0. Context-only indicators and values flagged “Check data” are left out. The overall score uses all rated indicators together, so it is not the average of the domain scores.</p>',
     tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, x.score == null ? '—' : x.score + ' /100']),
-    cols:['Domain', 'Rated', 'On track', 'Needs attention', 'Off track', 'Score'], rows:doms.map(x => [x.d.name, x.k.good + x.k.fair + x.k.poor, x.k.good, x.k.fair, x.k.poor, x.score]), file:'score_by_domain'};
+    cols:['Domain', 'Rated', 'On track', 'Needs attention', 'Off track', 'Score'], rows:doms.map(x => [x.d.name, x.k.good + x.k.fair + x.k.poor, x.k.good, x.k.fair, x.k.poor, x.score]), file:'score_by_domain',
+    lga:{note:lgaNote, tiles:lgaRows.slice().sort((a, b) => b.score - a.score).map(r => [r.name, r.score + ' /100', r.key === FILTER.lga]),
+      cols:['LGA', 'Rated', 'On track', 'Needs attention', 'Off track', 'Score'], rows:lgaRows.map(r => [r.name, r.k.good + r.k.fair + r.k.poor, r.k.good, r.k.fair, r.k.poor, r.score])}};
   if (id === 'all') return {title:'Indicators tracked: by domain', sub:`${where} · ${D.period} · ${IND.length} indicators`,
     explain:'<p>All scorecard indicators. “Real” figures come from the workbook (or values published from the admin console); “dummy” figures are simulated for this proof of concept until real data arrives.</p>',
     tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, `${x.l.length} · ${x.l.filter(i => !i.dummy).length} real`]), cols:indCols, rows:indRows(IND), file:'all_indicators'};
   const lab = ST[id].label, list = IND.filter(i => i.status === id);
   return {title:`${lab}: by domain`, sub:`${where} · ${D.period} · ${list.length} indicators`,
     explain:`<p>Indicators rated “${lab}” against their bands. ${id === 'good' ? 'They meet the on-track threshold.' : id === 'fair' ? 'They are between the off-track and on-track thresholds.' : 'They are below the lowest band (or above it, where lower is better).'}</p>`,
-    tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, String(x.k[id])]), cols:indCols, rows:indRows(list), file:'indicators_' + id};
+    tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, String(x.k[id])]), cols:indCols, rows:indRows(list), file:'indicators_' + id,
+    lga:{note:lgaNote, tiles:lgaRows.slice().sort((a, b) => b.k[id] - a.k[id]).map(r => [r.name, `${r.k[id]} indicators`, r.key === FILTER.lga]),
+      cols:['LGA', lab, 'Rated', 'Share of rated (%)'], rows:lgaRows.map(r => { const n = r.k.good + r.k.fair + r.k.poor; return [r.name, r.k[id], n, n ? r.k[id] / n * 100 : null]; })}};
 }
 function cell(v, ix, cols){ const h = cols[ix]; if (v == null || v === '') return '—'; if (h === 'Value (%)') return fmtP(v); return typeof v === 'number' ? fmtN(v) : esc(v); }
 function drawModal(){
@@ -288,13 +309,16 @@ function drawModal(){
     <div class="row-btns"><button class="btn-o" data-bd="explain" aria-expanded="${m.explain}">${ico('spark',16)} Explain</button>
     <button class="btn-o dashed" data-bd="ai" title="Not set up: connect an AI service to generate written summaries">${ico('spark',16)} AI summary <span class="soon">not set up</span></button>
     <button class="btn-o sq" data-bd="close" aria-label="Close">${ico('x',18)}</button></div></div>
+    ${sp.note ? `<div class="note" style="margin:0;font-size:13.5px"><b>Note</b> · ${esc(sp.note)}</div>` : ''}
     ${m.explain ? `<div class="insights bd-explain">${sp.explain}</div>` : ''}
     ${m.ai ? `<div class="notice">AI summaries are not set up. Connecting an AI service needs a server-side key; until then, use <b>Explain</b> for a plain-language description of this measure.</div>` : ''}
-    <div class="tabs bd-tabs" role="tablist"><button class="tab${m.view === 'summary' ? ' on' : ''}" role="tab" data-bd="summary">Summary</button><button class="tab${m.view === 'granular' ? ' on' : ''}" role="tab" data-bd="granular">Granular</button></div>
+    <div class="tabs bd-tabs" role="tablist"><button class="tab${m.view === 'summary' ? ' on' : ''}" role="tab" data-bd="summary">Summary</button><button class="tab${m.view === 'granular' ? ' on' : ''}" role="tab" data-bd="granular">Granular</button>${sp.lga ? `<button class="tab${m.view === 'lga' ? ' on' : ''}" role="tab" data-bd="lga">By LGA</button>` : ''}</div>
     <div id="bdSum"${m.view === 'summary' ? '' : ' hidden'} class="bd-tiles">${sp.tiles.map(([l, v, hl]) => `<div class="bd-tile${hl ? ' hl' : ''}"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div>
     <div id="bdGran"${m.view === 'granular' ? '' : ' hidden'} class="tblwrap" style="max-height:46vh"><table style="min-width:640px"><thead><tr>${sp.cols.map((c, ix) => `<th${ix && typeof sp.rows[0]?.[ix] === 'number' ? ' class="r"' : ''}>${esc(c)}</th>`).join('')}</tr></thead>
       <tbody>${sp.rows.map(r => `<tr>${r.map((v, ix) => `<td${typeof v === 'number' ? ' class="r"' : ''}>${cell(v, ix, sp.cols)}</td>`).join('')}</tr>`).join('') || `<tr><td colspan="${sp.cols.length}" class="sm">No indicators.</td></tr>`}</tbody></table></div>
-    <div class="bd-foot"><span class="sub">Download: CSV is the granular table; PDF is the whole window</span><button class="btn-o" data-bd="csv">CSV</button><button class="btn-o pri" data-bd="pdf">PDF</button></div>`;
+    ${sp.lga && m.view === 'lga' ? `<div class="sub">${esc(sp.lga.note)}</div><div class="bd-tiles">${sp.lga.tiles.map(([l, v, hl]) => `<div class="bd-tile${hl ? ' hl' : ''}"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div></div>`).join('')}</div>
+      <div class="tblwrap" style="max-height:40vh"><table style="min-width:560px"><thead><tr>${sp.lga.cols.map((c, ix) => `<th${ix ? ' class="r"' : ''}>${esc(c)}</th>`).join('')}</tr></thead><tbody>${sp.lga.rows.map(r => `<tr>${r.map((v, ix) => `<td${typeof v === 'number' ? ' class="r"' : ''}>${v == null ? '—' : typeof v === 'number' ? (sp.lga.cols[ix].includes('%') ? v.toFixed(1) + '%' : fmtN(v)) : esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
+    <div class="bd-foot"><span class="sub">Download: CSV is the ${m.view === 'lga' ? 'LGA' : 'granular'} table; PDF is the whole window</span><button class="btn-o" data-bd="csv">CSV</button><button class="btn-o pri" data-bd="pdf">PDF</button></div>`;
 }
 function openBreakdown(key){
   let box = $('#bdWrap');
@@ -308,12 +332,12 @@ function openBreakdown(key){
       if (a === 'close') return closeBreakdown();
       if (a === 'explain') m.explain = !m.explain;
       if (a === 'ai') m.ai = !m.ai;
-      if (a === 'summary' || a === 'granular') m.view = a;
+      if (a === 'summary' || a === 'granular' || a === 'lga') m.view = a;
       if (a === 'csv'){
         const q = v => v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
-        const csv = [m.spec.cols, ...m.spec.rows].map(r => r.map(q).join(',')).join('\n');
+        const t = m.view === 'lga' && m.spec.lga ? m.spec.lga : m.spec, csv = [t.cols, ...t.rows].map(r => r.map(q).join(',')).join('\n');
         const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
-        el.download = `ayp_${m.spec.file}${FILTER.lga ? '_' + FILTER.lga : ''}.csv`; document.body.appendChild(el); el.click(); el.remove(); return;
+        el.download = `ayp_${m.spec.file}${m.view === 'lga' ? '_by_lga' : FILTER.lga ? '_' + FILTER.lga : ''}.csv`; document.body.appendChild(el); el.click(); el.remove(); return;
       }
       if (a === 'pdf'){
         const v = m.view; $('#bdSum').hidden = false; $('#bdGran').hidden = false;
@@ -359,7 +383,7 @@ function summaryPage(){
   const other = k => k.check + k.context + k.nodata;
   return `<main id="pg-summary" hidden>
   ${header('Scorecard summary', `Lagos State · adolescents and young people aged 10–24 · ${D.period} · ${IND.length} indicators across 6 domains`, 'grid', ins)}
-  <section><div class="sh"><div><h2>Headlines</h2><div class="sub">Status counts across all six domains. Click a card to open its breakdown.</div></div></div>
+  <section class="xp-able"><div class="sh"><div><h2>Headlines</h2><div class="sub">Status counts across all six domains. Click a card to open its breakdown.</div></div>${xpTools('kpi:score')}</div>
   <div class="grid g-kpi">
     ${kpi('Scorecard score', `${overall}<span style="font-size:16px;color:var(--muted);font-weight:700"> /100</span>`, 'On track = 100, needs attention = 50, off track = 0', 'var(--accent)', 'var(--acc-t)', 'grid', 'kpi:score')}
     ${kpi('Indicators tracked', IND.length, `${withData} real · ${nDummy} dummy`, '#3B8FD4', 'var(--blue-t)', 'list', 'kpi:all')}
@@ -367,8 +391,8 @@ function summaryPage(){
     ${kpi('Needs attention', c.fair, `of ${rated} rated indicators`, '#E0902B', ST.fair.tint, 'bang', 'kpi:fair')}
     ${kpi('Off track', c.poor, `of ${rated} rated indicators`, ST.poor.hex, ST.poor.tint, 'x', 'kpi:poor')}
   </div></section>
-  <section><div class="sh"><div><h2>Scorecard by domain</h2><div class="sub">Each domain's status counts and score. Click a row to open the domain.</div></div>
-    <div class="legend">${['good','fair','poor','check','context'].map(k => `<span><span class="sw" style="background:${ST[k].hex}"></span>${ST[k].label}</span>`).join('')}</div></div>
+  <section class="xp-able"><div class="sh"><div><h2>Scorecard by domain</h2><div class="sub">Each domain's status counts and score. Click a row to open the domain.</div></div>
+    ${xpTools('kpi:score', `<div class="legend">${['good','fair','poor','check','context'].map(k => `<span><span class="sw" style="background:${ST[k].hex}"></span>${ST[k].label}</span>`).join('')}</div>`)}</div>
   <div class="tblwrap"><table><thead><tr><th>Domain</th><th class="c">Indicators</th><th style="min-width:160px">Status mix</th><th class="c">On track</th><th class="c">Needs attention</th><th class="c">Off track</th><th class="c">Other</th><th>Score</th></tr></thead><tbody>
   ${domStats.map(({d,l,k,score}) => `<tr class="link" data-href="${d.id}"><td><a href="#${d.id}" style="color:inherit;text-decoration:none;font-weight:700"><span class="sm" style="font-weight:600">Domain ${domNo(d.id)}</span><br>${esc(d.name)}</a></td>
     <td class="c">${l.length}<div class="sm">${l.filter(i => !i.dummy && i.pct != null).length} real${l.some(i => i.dummy) ? ` · ${l.filter(i => i.dummy).length} dummy` : ''}</div></td>
@@ -376,13 +400,9 @@ function summaryPage(){
   <tr><td style="font-weight:800">All domains</td><td class="c" style="font-weight:700">${IND.length}</td><td style="vertical-align:middle">${segMini(IND)}</td><td class="c" style="font-weight:700">${c.good}</td><td class="c" style="font-weight:700">${c.fair}</td><td class="c" style="font-weight:700">${c.poor}</td><td class="c" style="font-weight:700">${other(c)}</td><td style="vertical-align:middle">${scoreCell(overall)}</td></tr>
   </tbody></table></div>
   <div class="sub">Other = context-only indicators (no target) and values flagged “Check data”. Score = average of rated indicators, where on track = 100, needs attention = 50 and off track = 0.</div></section>
-  <section><div class="grid g-2">
-    <div class="panel"><h2 style="font-size:17px">Furthest from target</h2><div class="sub" style="margin-bottom:6px">Off-track and needs-attention indicators, largest gap first.</div><div class="plist">${lagging.map(prow).join('')}</div></div>
-    <div class="panel"><h2 style="font-size:17px">Performing well</h2><div class="sub" style="margin-bottom:6px">On-track indicators, furthest past target first.</div><div class="plist">${leading.map(prow).join('')}</div></div>
-  </div></section>
   ${mapSection('map-summary', 'all')}
   <details class="all"><summary><span>All ${IND.length} indicators<span class="sub" style="display:block;font-weight:500">Full table with numerators, denominators, status and sources</span></span><span class="chev">${ico('chev',20)}</span></summary>
-  <section><div class="tabs" id="flt">${['all', ...ORDER.filter(k => c[k])].map((k,ix) => `<button class="tab${ix?'':' on'}" data-f="${k}">${k==='all'?'All':ST[k].label} (${k==='all'?IND.length:c[k]})</button>`).join('')}</div>
+  <section class="xp-able"><div class="sh"><div class="tabs" id="flt">${['all', ...ORDER.filter(k => c[k])].map((k,ix) => `<button class="tab${ix?'':' on'}" data-f="${k}">${k==='all'?'All':ST[k].label} (${k==='all'?IND.length:c[k]})</button>`).join('')}</div>${xpTools('kpi:all')}</div>
   <div id="alltbl">${table(IND, true)}</div></section></details>
   ${footer()}
   </main>`;
@@ -400,10 +420,10 @@ function domainPage(d){
   return `<main id="pg-${d.id}" hidden>
   ${header(`Domain ${domNo(d.id)} · ${esc(d.name)}`, `Lagos State · ${D.period} · ${l.length} indicator${l.length>1?'s':''} · ${l.length - gaps.length} with real figures`, d.icon, ins)}
   ${gaps.length ? `<div class="notice"><b>Awaiting data</b> · these indicators have no usable figures in the workbook; dummy values are shown until real data arrives.<div>${gaps.map(i => `<span class="tag" title="${esc(i.note)}">${esc(i.name)}</span>`).join('')}</div></div>` : ''}
-  <section><div class="sh"><div><h2>Indicators</h2><div class="sub">Bar colour shows status; dark ticks mark the band thresholds. Click a card for its LGA breakdown.</div></div><div style="min-width:260px;flex:0 1 360px">${segBar(l)}</div></div>
+  <section class="xp-able"><div class="sh"><div><h2>Indicators</h2><div class="sub">Bar colour shows status; dark ticks mark the band thresholds. Click a card for its LGA breakdown.</div></div><div style="min-width:260px;flex:0 1 360px">${segBar(l)}</div>${xpTools('')}</div>
   <div class="grid g-card">${l.map(indCard).join('')}</div></section>
   ${mapSection('map-' + d.id, d.id)}
-  <section><div class="sh"><div><h2>Indicator details</h2><div class="sub">Definitions, figures and the comments recorded in the workbook.</div></div></div>${table(l, false)}</section>
+  <section class="xp-able"><div class="sh"><div><h2>Indicator details</h2><div class="sub">Definitions, figures and the comments recorded in the workbook.</div></div>${xpTools('')}</div>${table(l, false)}</section>
   ${footer()}
   </main>`;
 }
@@ -418,17 +438,32 @@ $('#nav').innerHTML = `<div class="brand">AYP Scorecard</div><div class="brand-s
   <div class="nav-sep">Domains</div>
   ${DOMS.map((d,ix) => `<a class="nv" href="#${d.id}" data-nav="${d.id}"><span class="n">${ix+1}</span><span>${esc(d.name)}</span></a>`).join('')}
   <div class="nav-sep">Manage</div>
-  <a class="nv" href="admin.html"><span class="n">${ico('lock',13)}</span><span>Admin console</span></a>
+  ${!ME || Auth.ROLES[ME.role].console ? `<a class="nv" href="admin.html"><span class="n">${ico('lock',13)}</span><span>Admin console</span></a>` : ''}
   <a class="nv" href="index.html"><span class="n">⌂</span><span>Home</span></a>
-  <div class="nav-foot">${nOvr ? `${nOvr} indicator${nOvr>1?'s':''} updated from admin<br>` : ''}${IND.length} indicators · 20 LGAs<br>Data: ${esc(D.source)}</div>`;
+  <div class="nav-foot">${nOvr ? `${nOvr} indicator${nOvr>1?'s':''} updated from admin<br>` : ''}${IND.length} indicators · 20 LGAs<br>Data: ${esc(D.source)}${ME ? `<br><br>Signed in as ${esc(ME.name)}<br><button class="tab" id="dashOut" style="margin-top:6px;min-height:34px;background:rgba(255,255,255,.12);color:var(--nav-ink)">Sign out</button>` : ''}</div>`;
+if (ME) $('#dashOut').onclick = () => { Auth.signOut(); location.href = Auth.requireLogin ? 'admin.html?next=dashboard.html' : 'dashboard.html'; };
+function toggleXp(sec, on){
+  document.querySelectorAll('section.xp').forEach(x => { if (x !== sec) setXp(x, false); });
+  if (sec) setXp(sec, on ?? !sec.classList.contains('xp'));
+  document.body.classList.toggle('has-xp', !!document.querySelector('section.xp'));
+}
+function setXp(sec, on){
+  sec.classList.toggle('xp', on);
+  const b = sec.querySelector('[data-x]'); if (!b) return;
+  b.innerHTML = ico(on ? 'collapse' : 'expand', 18); b.title = on ? 'Exit full screen (Esc)' : 'Expand'; b.setAttribute('aria-label', on ? 'Exit full screen' : 'Expand to full screen');
+  if (on) b.focus();
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('section.xp') && (!$('#bdWrap') || $('#bdWrap').hidden)) toggleXp(null); });
 let mapsReady = {};
 function mount(keep){
+  document.body.classList.remove('has-xp');
   IND = applyFilter();
   const y = scrollY;
   $('#pages').innerHTML = summaryPage() + DOMS.map(domainPage).join('');
   mapsReady = {}; route(); if (keep) scrollTo(0, y);
 }
 function route(){
+  toggleXp(null);
   const id = (location.hash || '#summary').slice(1);
   const page = document.getElementById('pg-' + id) ? id : 'summary';
   document.querySelectorAll('main').forEach(m => m.hidden = m.id !== 'pg-' + page);
@@ -441,6 +476,7 @@ addEventListener('hashchange', route);
 document.addEventListener('change', e => { const f = e.target.closest('[data-flt]'); if (!f) return; FILTER[f.dataset.flt] = f.value; saveFilter(); mount(true); });
 document.addEventListener('keydown', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); openBreakdown(o.dataset.open); } });
 document.addEventListener('click', e => {
+  const x = e.target.closest('[data-x]'); if (x){ toggleXp(x.closest('.xp-able')); return; }
   if (e.target.closest('[data-flt-clear]')){ FILTER.lga = ''; saveFilter(); mount(true); return; }
   const o = e.target.closest('[data-open]'); if (o){ openBreakdown(o.dataset.open); return; }
   const t = e.target.closest('[data-toggle]');
