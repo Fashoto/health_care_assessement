@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="styles.css">
 <script src="appearance.js"></script>
 <script src="auth.js"></script>
+<script src="scorecard.js"></script>
 </head>
 <body>
 <div class="shell">
@@ -427,6 +428,30 @@ function domainPage(d){
   ${footer()}
   </main>`;
 }
+/* ---------- scorecard page (admins only) ---------- */
+const IS_ADMIN = !!(ME && ME.role === 'admin' && !ME.mustChange);
+function dashScorecard(){
+  let pick = null;
+  try { pick = (JSON.parse(localStorage.getItem('ayp.scorecards') || '[]') || []).find(x => x.dashboard); } catch (e) {}
+  return pick || Scorecard.fromData(D, BASE);
+}
+function scorecardPage(){
+  if (!IS_ADMIN) return '';
+  const s = dashScorecard(); if (!s) return '';
+  const ly = s.years.at(-1), st = ly ? Scorecard.stats(s, s.rows, ly) : null;
+  const ins = st ? [`${ly}: ${st.green} Green, ${st.amber} Amber and ${st.red} Red of ${st.rated} rated indicators${st.score != null ? `, score ${st.score}/100` : ''}.`,
+    `${st.none + st.check} indicator${st.none + st.check === 1 ? ' has' : 's have'} no usable figure (No information).`,
+    s.builtIn ? `Indicators from ${esc(D.scorecard.file)}; values are the dashboard's ${esc(D.period)} figures (published values where set).` : 'This scorecard was set for the dashboard in the admin console’s Scorecard builder.'] : [];
+  return `<main id="pg-scorecard" hidden>
+  ${header('Scorecard', `${esc(s.title)} · Lagos State · visible to admins only`, 'list', ins)}
+  ${FILTER.lga ? '<div class="notice">The scorecard shows Lagos State values; the LGA filter does not apply here.</div>' : ''}
+  <section class="xp-able sc-print"><div class="sh"><div><h2>${esc(s.title)}</h2><div class="sub">Value in percent by thematic area. Hover a cell for the numerator and denominator.</div></div>
+    <div class="row-btns sc-noprint">${s.builtIn ? '' : '<span class="chip" style="padding:3px 10px">From Scorecard builder</span>'}<a class="btn-o" href="admin.html#scorecard">Edit in Scorecard builder</a><button class="btn-o" data-sc-print>Print / PDF</button>${xpTools('')}</div></div>
+  ${Scorecard.legend(s)}${Scorecard.view(s)}</section>
+  <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by thematic area.</div></div>${xpTools('')}</div>${Scorecard.summary(s)}</section>
+  ${footer()}
+  </main>`;
+}
 function footer(){
   return `<div class="foot">Source: ${esc(D.source)} (sheets DOM 1–DOM 6); LGA boundaries: lga_15042026, Lagos State only. Values are numerator ÷ denominator × 100, recalculated from the domain sheets.
   Status bands come from each domain sheet; where a sheet gives none, the Domain 1 scorecard band (&lt;50% · 50–79% · ≥80%) is applied and marked “scorecard default”. Values above 100% are flagged “Check data” rather than rated.</div>`;
@@ -435,6 +460,7 @@ function footer(){
 /* ---------- mount ---------- */
 $('#nav').innerHTML = `<div class="brand">AYP Scorecard</div><div class="brand-sub">Lagos State · Adolescent &amp; Young People Health, ${D.period}</div>
   <a class="nv" href="#summary" data-nav="summary"><span class="n">${ico('grid',13)}</span><span>Summary</span></a>
+  ${IS_ADMIN && D.scorecard ? `<a class="nv" href="#scorecard" data-nav="scorecard"><span class="n">${ico('list',13)}</span><span>Scorecard</span></a>` : ''}
   <div class="nav-sep">Domains</div>
   ${DOMS.map((d,ix) => `<a class="nv" href="#${d.id}" data-nav="${d.id}"><span class="n">${ix+1}</span><span>${esc(d.name)}</span></a>`).join('')}
   <div class="nav-sep">Manage</div>
@@ -459,7 +485,7 @@ function mount(keep){
   document.body.classList.remove('has-xp');
   IND = applyFilter();
   const y = scrollY;
-  $('#pages').innerHTML = summaryPage() + DOMS.map(domainPage).join('');
+  $('#pages').innerHTML = summaryPage() + scorecardPage() + DOMS.map(domainPage).join('');
   mapsReady = {}; route(); if (keep) scrollTo(0, y);
 }
 function route(){
@@ -477,6 +503,7 @@ document.addEventListener('change', e => { const f = e.target.closest('[data-flt
 document.addEventListener('keydown', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); openBreakdown(o.dataset.open); } });
 document.addEventListener('click', e => {
   const x = e.target.closest('[data-x]'); if (x){ toggleXp(x.closest('.xp-able')); return; }
+  if (e.target.closest('[data-sc-print]')){ print(); return; }
   if (e.target.closest('[data-flt-clear]')){ FILTER.lga = ''; saveFilter(); mount(true); return; }
   const o = e.target.closest('[data-open]'); if (o){ openBreakdown(o.dataset.open); return; }
   const t = e.target.closest('[data-toggle]');

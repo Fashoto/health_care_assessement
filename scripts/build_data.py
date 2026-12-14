@@ -20,6 +20,9 @@ XLSX = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
     "/Users/BusayoFashoto/Desktop/repo/YAH SCORECARD INDICATORS (1) (1).xlsx")
 GPKG = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(
     "/Users/BusayoFashoto/Desktop/4_april_26/4th_april_2026/boundary_data/lga_15042026.sqlite")
+# Indicator list for the thematic-area scorecard page (S/N, DOMAIN, INDICATOR, NUMERATOR, DENOMINATOR).
+SC_XLSX = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(
+    "/Users/BusayoFashoto/Desktop/repo/YAH SCORECARD INDICATORS.xlsx")
 
 # Rating rules, one per indicator row in sheet order.
 #   ("higher", good, fair): >= good is Good, >= fair is Fair, otherwise Poor
@@ -245,6 +248,49 @@ def add_dummy(indicators, hpv):
         i["lga"] = rows
 
 
+# Scorecard rows in workbook order -> the dashboard indicator(s) that supply the value.
+# Several ids are summed (numerators and denominators). An empty list means no figure yet;
+# its rule then comes from the second item.
+SC_MATCH = [
+    ["d1-1"], ["d1-2"],                                   # SRH information / services
+    ["d2-1"], ["d2-2"], ([], "higher"),                   # contraception male / female; SBA deliveries
+    ["d3-1"], ([], "context"), ["d2-3"], ["d3-2"],        # 4 ANC; deliveries 10-24; deliveries 10-19; PNC
+    ["d3-3"], ["d3-4"], ["d3-5"], ["d3-6"], ["d3-7"],     # SV; DV; YFS trained; LWD access; YF corners
+    ["d3-8"], ["d3-9"],                                   # pregnancy mortality; LGAs with YFCs
+    ["d1-3"], ["d1-4"], ["d1-5"], ["d1-8", "d1-9"],       # HPV; HIV; ART; HBV/HCV (summed)
+    ["d1-10"],                                            # TB
+    ["d5-1"], ["d5-2"], ["d5-3"], ["d5-4"], ["d5-5"], ["d5-6"],
+    ["d6-1"],
+]
+
+
+def read_scorecard():
+    if not SC_XLSX.exists():
+        print(f"Scorecard workbook not found ({SC_XLSX}); the Scorecard page is left out.")
+        return None
+    ws = openpyxl.load_workbook(SC_XLSX, data_only=True).worksheets[0]
+    # Domains by name (column B, carried down until the next S/N). The workbook lists
+    # "Health Outcomes and Condition" twice (S/N 1 and 4); both sections form one domain.
+    # Domains are numbered 1, 2, ... in the order they first appear.
+    rows, area, group, nums = [], None, None, {}
+    for r in ws.iter_rows(min_row=2, values_only=True):
+        name = clean(r[3]) if len(r) > 3 else None
+        if r[0] is not None:
+            area = clean(r[1])
+            group = nums.setdefault(area.lower(), len(nums) + 1)
+        if not name:
+            continue
+        rows.append({"group": group, "area": area, "name": name, "numLabel": clean(r[4]), "denLabel": clean(r[5])})
+    assert len(rows) == len(SC_MATCH), (len(rows), len(SC_MATCH))
+    for row, m in zip(rows, SC_MATCH):
+        ids, rule = (m if isinstance(m, tuple) else (m, None))
+        row["ids"] = ids
+        if rule:
+            row["rule"] = rule
+    return {"title": "Lagos State adolescent & young people health indicators by thematic area",
+            "file": SC_XLSX.name, "rows": rows}
+
+
 def key(s):
     return re.sub(r"[^a-z]", "", s.lower())
 
@@ -287,6 +333,11 @@ def main():
         "hpv": hpv,
         "lgas": geo,
     }
+    sc = read_scorecard()
+    if sc:
+        ids = {i["id"] for i in indicators}
+        assert all(x in ids for r in sc["rows"] for x in r["ids"]), "unknown indicator id in SC_MATCH"
+        data["scorecard"] = sc
     js = "window.SCORECARD = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
     (ROOT / "data.js").write_text(js, encoding="utf-8")
     print(f"Wrote data.js: {len(indicators)} indicators, {len(hpv)} LGAs, {len(js)//1024} KB")
