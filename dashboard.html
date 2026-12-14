@@ -7,10 +7,11 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css">
-<script src="appearance.js"></script>
-<script src="auth.js"></script>
-<script src="scorecard.js"></script>
+<link rel="stylesheet" href="styles.css?v=20261214d">
+<script src="appearance.js?v=20261214d"></script>
+<script src="accounts.js?v=20261214d"></script>
+<script src="auth.js?v=20261214d"></script>
+<script src="scorecard.js?v=20261214d"></script>
 </head>
 <body>
 <div class="shell">
@@ -18,10 +19,10 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js"></script>
+<script src="data.js?v=20261214d"></script>
 <script>
 (function(){
-/* Dashboard sign-in: on when an admin ticks "Require sign-in" under Admin console › Users. */
+/* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
 const ME = Auth.session();
 if (Auth.requireLogin && (!ME || ME.mustChange)){ location.replace('admin.html?next=' + encodeURIComponent('dashboard.html' + location.hash)); return; }
 const D = window.SCORECARD;
@@ -445,10 +446,10 @@ function scorecardPage(){
   return `<main id="pg-scorecard" hidden>
   ${header('Scorecard', `${esc(s.title)} · Lagos State · visible to admins only`, 'list', ins)}
   ${FILTER.lga ? '<div class="notice">The scorecard shows Lagos State values; the LGA filter does not apply here.</div>' : ''}
-  <section class="xp-able sc-print"><div class="sh"><div><h2>${esc(s.title)}</h2><div class="sub">Value in percent by domain area. Hover a cell for the numerator and denominator.</div></div>
+  <section class="xp-able sc-print"><div class="sh"><div><h2>${esc(s.title)}</h2><div class="sub">Value in percent by domain. Hover a cell for the numerator and denominator.</div></div>
     <div class="row-btns sc-noprint">${s.builtIn ? '' : '<span class="chip" style="padding:3px 10px">From Scorecard builder</span>'}<a class="btn-o" href="admin.html#scorecard">Edit in Scorecard builder</a><button class="btn-o" data-sc-print>Print / PDF</button>${xpTools('')}</div></div>
   ${Scorecard.legend(s)}${Scorecard.view(s)}</section>
-  <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by domain area.</div></div>${xpTools('')}</div>${Scorecard.summary(s)}</section>
+  <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by domain.</div></div>${xpTools('')}</div>${Scorecard.summary(s)}</section>
   ${footer()}
   </main>`;
 }
@@ -467,7 +468,7 @@ $('#nav').innerHTML = `<div class="brand">AYP Scorecard</div><div class="brand-s
   ${!ME || Auth.ROLES[ME.role].console ? `<a class="nv" href="admin.html"><span class="n">${ico('lock',13)}</span><span>Admin console</span></a>` : ''}
   <a class="nv" href="index.html"><span class="n">⌂</span><span>Home</span></a>
   <div class="nav-foot">${nOvr ? `${nOvr} indicator${nOvr>1?'s':''} updated from admin<br>` : ''}${IND.length} indicators · 20 LGAs<br>Data: ${esc(D.source)}${ME ? `<br><br>Signed in as ${esc(ME.name)}<br><button class="tab" id="dashOut" style="margin-top:6px;min-height:34px;background:rgba(255,255,255,.12);color:var(--nav-ink)">Sign out</button>` : ''}</div>`;
-if (ME) $('#dashOut').onclick = () => { Auth.signOut(); location.href = Auth.requireLogin ? 'admin.html?next=dashboard.html' : 'dashboard.html'; };
+if (ME) $('#dashOut').onclick = () => { Auth.signOut(); location.href = 'admin.html?next=dashboard.html'; };
 function toggleXp(sec, on){
   document.querySelectorAll('section.xp').forEach(x => { if (x !== sec) setXp(x, false); });
   if (sec) setXp(sec, on ?? !sec.classList.contains('xp'));

@@ -20,7 +20,7 @@ XLSX = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
     "/Users/BusayoFashoto/Desktop/repo/YAH SCORECARD INDICATORS (1) (1).xlsx")
 GPKG = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(
     "/Users/BusayoFashoto/Desktop/4_april_26/4th_april_2026/boundary_data/lga_15042026.sqlite")
-# Indicator list for the domain-area scorecard page (S/N, DOMAIN, INDICATOR, NUMERATOR, DENOMINATOR).
+# Indicator list for the domain scorecard page (S/N, DOMAIN, INDICATOR, NUMERATOR, DENOMINATOR).
 SC_XLSX = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(
     "/Users/BusayoFashoto/Desktop/repo/YAH SCORECARD INDICATORS.xlsx")
 
@@ -287,7 +287,7 @@ def read_scorecard():
         row["ids"] = ids
         if rule:
             row["rule"] = rule
-    return {"title": "Lagos State adolescent & young people health indicators by domain area",
+    return {"title": "Lagos State adolescent & young people health indicators by domain",
             "file": SC_XLSX.name, "rows": rows}
 
 
