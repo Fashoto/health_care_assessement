@@ -2,7 +2,7 @@
    Replace accounts.js in the repository with this file and publish the site; every browser then knows these accounts.
    Passwords are stored as salted SHA-256 hashes; the repository is public, so use strong passwords. */
 window.AYP_ACCOUNTS = {
- "version": 1797285017550,
+ "version": 1797285271781,
  "users": [
   {
    "user": "usertest",
@@ -29,12 +29,12 @@ window.AYP_ACCOUNTS = {
    "user": "test",
    "name": "test",
    "role": "editor",
-   "salt": "43e0ef707685c9bcc99c844c",
-   "hash": "d7b261b66ac16babbd44de5217c43e32f20e5619ad6f4cc0a879e4de028f6d01",
+   "salt": "f4ddd1a7d072211a8d4362ae",
+   "hash": "7458b9c5c74803bf124380dd3858b72ac1f25168f5ac44f54af1a3d3ad6cc515",
    "active": true,
    "mustChange": false,
    "created": 1797284731258,
-   "updated": 1797285015064,
+   "updated": 1797285250430,
    "by": "usertest"
   }
  ]
