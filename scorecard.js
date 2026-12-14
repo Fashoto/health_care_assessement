@@ -1,5 +1,5 @@
-/* Thematic-area scorecard, shared by admin.html (Scorecard builder) and dashboard.html (Scorecard page).
-   Layout follows the printed Lagos scorecard: S/N · thematic area · indicator · source · value in percent per period,
+/* Domain-area scorecard, shared by admin.html (Scorecard builder) and dashboard.html (Scorecard page).
+   Layout follows the printed Lagos scorecard: S/N · domain area · indicator · source · value in percent per period,
    each cell coloured by the score matrix (Green / Amber / Red / No information).
    A scorecard: {id, title, bands:{green, amber}, years:[...], rows:[{id, area, name, source, numLabel, denLabel, type, dir, v:{year: raw}}]}
    type: pct (rated) · ctx (percent, not rated) · num (count, not rated).  dir: higher | lower (lower rates on 100 − value).
@@ -25,7 +25,7 @@
     return x >= s.bands.green ? 'green' : x >= s.bands.amber ? 'amber' : 'red';
   };
   const fmt = (r, v) => v == null ? '' : r.type === 'num' ? fmtN(v) : v.toFixed(1);
-  /* Thematic-area groups in first-seen order. Rows carrying a domain number (group) are grouped by it,
+  /* Domain-area groups in first-seen order. Rows carrying a domain number (group) are grouped by it,
      so two domains with the same name stay separate; otherwise rows are grouped by area name. */
   const gkey = r => r.group != null ? 'g' + r.group : 'a:' + (r.area || 'Unassigned');
   const areas = s => { const seen = new Map(); s.rows.forEach(r => { const k = gkey(r); if (!seen.has(k)) seen.set(k, {key:k, label:r.area || 'Unassigned', group:r.group}); }); return [...seen.values()]; };
@@ -50,7 +50,7 @@
     return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
     <div class="tblwrap"><table style="min-width:0"><thead><tr><th>Period</th><th class="c">Green</th><th class="c">Amber</th><th class="c">Red</th><th class="c">No info</th><th class="c">Score /100</th></tr></thead><tbody>
     ${s.years.map(y => { const st = stats(s, s.rows, y); return `<tr><td style="font-weight:600">${esc(y)}</td><td class="c">${st.green}</td><td class="c">${st.amber}</td><td class="c">${st.red}</td><td class="c">${st.none + st.check}</td>${cell(st)}</tr>`; }).join('')}</tbody></table></div>
-    <div class="tblwrap"><table style="min-width:0"><thead><tr><th>Thematic area · ${esc(ly)}</th><th class="c">Rated</th><th class="c">Green</th><th class="c">Amber</th><th class="c">Red</th><th class="c">Score /100</th></tr></thead><tbody>
+    <div class="tblwrap"><table style="min-width:0"><thead><tr><th>Domain area · ${esc(ly)}</th><th class="c">Rated</th><th class="c">Green</th><th class="c">Amber</th><th class="c">Red</th><th class="c">Score /100</th></tr></thead><tbody>
     ${areas(s).map(a => { const st = stats(s, inArea(s, a), ly); return `<tr><td style="font-weight:600">${a.group != null ? `<span class="sm">Domain ${esc(a.group)}</span><br>` : ''}${esc(a.label)}</td><td class="c">${st.rated}</td><td class="c">${st.green}</td><td class="c">${st.amber}</td><td class="c">${st.red}</td>${cell(st)}</tr>`; }).join('')}</tbody></table></div></div>
     <div class="sub" style="margin-top:8px">Score = rated indicators averaged with Green = 100, Amber = 50, Red = 0. Counts and context percentages are shown but not rated; blank cells and values above 100% count as no information.</div>`;
   }
@@ -63,7 +63,7 @@
         ${s.years.map(y => { const raw = r.v[y], v = parse(raw), k = rate(s, r, v);
           const tip = `${y}: ${v == null ? 'No information' : fmt(r, v) + (r.type === 'num' ? '' : '%') + (k === 'check' ? ' · above 100%, check data' : r.type === 'pct' ? ' · ' + COL[k].label : '')}${/\//.test(raw || '') ? ` (${String(raw).split('/').map(x => fmtN(+x)).join(' of ')})` : ''}${r.numLabel ? `\nNumerator: ${r.numLabel}\nDenominator: ${r.denLabel || '—'}` : ''}`;
           return `<td class="sc-cell" style="${cellStyle(k)}" title="${esc(tip)}">${fmt(r, v)}${k === 'check' ? '<div class="sm">check</div>' : ''}</td>`; }).join('')}</tr>`).join(''); }).join('');
-    return `<div class="tblwrap"><table class="sc-tbl"><thead><tr><th class="c">S/N</th><th>Thematic area</th><th>Indicator</th><th>Source</th>${s.years.map(y => `<th class="c">Value in percent<br>${esc(y)}</th>`).join('')}</tr></thead>
+    return `<div class="tblwrap"><table class="sc-tbl"><thead><tr><th class="c">S/N</th><th>Domain area</th><th>Indicator</th><th>Source</th>${s.years.map(y => `<th class="c">Value in percent<br>${esc(y)}</th>`).join('')}</tr></thead>
       <tbody>${body || `<tr><td colspan="${4 + s.years.length}" class="sub">No indicators yet.</td></tr>`}</tbody></table></div>`;
   }
 

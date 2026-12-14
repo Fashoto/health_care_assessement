@@ -300,7 +300,7 @@ body.has-xp{overflow:hidden}
 @media (max-width:899px){section.xp{padding:14px 12px 24px}section.xp>.sh{top:-14px}.xtools{margin-left:0}}
 @media print{.xtools,.cx{display:none}}
 
-/* thematic-area scorecard (scorecard.js), admin builder and dashboard page */
+/* domain-area scorecard (scorecard.js), admin builder and dashboard page */
 .sc-tbl{min-width:900px}.sc-tbl td{vertical-align:middle}
 .sc-tbl .sc-area{font-weight:800;text-transform:uppercase;font-size:12.5px;letter-spacing:.03em;background:var(--soft);text-align:center;max-width:160px}
 .sc-tbl .sc-cell{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;border:2px solid var(--surface);min-width:76px}

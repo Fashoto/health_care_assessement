@@ -432,7 +432,7 @@ function domainPage(d){
 const IS_ADMIN = !!(ME && ME.role === 'admin' && !ME.mustChange);
 function dashScorecard(){
   let pick = null;
-  try { pick = (JSON.parse(localStorage.getItem('ayp.scorecards') || '[]') || []).find(x => x.dashboard); } catch (e) {}
+  try { pick = (JSON.parse(localStorage.getItem('ayp.scorecards') || '[]') || []).find(x => x.dashboard && x.wb); } catch (e) {}
   return pick || Scorecard.fromData(D, BASE);
 }
 function scorecardPage(){
@@ -445,10 +445,10 @@ function scorecardPage(){
   return `<main id="pg-scorecard" hidden>
   ${header('Scorecard', `${esc(s.title)} · Lagos State · visible to admins only`, 'list', ins)}
   ${FILTER.lga ? '<div class="notice">The scorecard shows Lagos State values; the LGA filter does not apply here.</div>' : ''}
-  <section class="xp-able sc-print"><div class="sh"><div><h2>${esc(s.title)}</h2><div class="sub">Value in percent by thematic area. Hover a cell for the numerator and denominator.</div></div>
+  <section class="xp-able sc-print"><div class="sh"><div><h2>${esc(s.title)}</h2><div class="sub">Value in percent by domain area. Hover a cell for the numerator and denominator.</div></div>
     <div class="row-btns sc-noprint">${s.builtIn ? '' : '<span class="chip" style="padding:3px 10px">From Scorecard builder</span>'}<a class="btn-o" href="admin.html#scorecard">Edit in Scorecard builder</a><button class="btn-o" data-sc-print>Print / PDF</button>${xpTools('')}</div></div>
   ${Scorecard.legend(s)}${Scorecard.view(s)}</section>
-  <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by thematic area.</div></div>${xpTools('')}</div>${Scorecard.summary(s)}</section>
+  <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by domain area.</div></div>${xpTools('')}</div>${Scorecard.summary(s)}</section>
   ${footer()}
   </main>`;
 }
