@@ -86,7 +86,7 @@ function header(title, sub, icon, insights){
   const id = 'ins-' + Math.random().toString(36).slice(2,8);
   return `<header class="top"><div class="hl"><div class="hicon">${ico(icon,26)}</div><div><h1>${title}</h1><div class="sub">${sub}${FILTER.lga ? ` · <b style="color:var(--ink)">${esc(LGAN[FILTER.lga])} LGA</b>` : ''}</div></div></div>
   <div class="hr">${filterBar()}<button class="pill" aria-expanded="false" data-toggle="${id}">${ico('spark',16)}<span>Show quick insights</span></button>${Appearance.button()}</div></header>
-  <div class="notice poc" style="padding:10px 16px"><b>Proof of concept</b> · state values come from the workbook; values tagged <b>Dummy</b> (blank indicators and all LGA splits except HPV doses) are simulated for demonstration.</div>
+  <div class="notice poc" style="padding:10px 16px"><b>Proof of concept</b> · state values come from the workbook; values tagged <b>No Data</b> (blank indicators and all LGA splits except HPV doses) are recorded as 0 until real figures arrive.</div>
   ${FILTER.lga ? lgaNotice() : ''}
   <div class="insights" id="${id}" hidden><b>Quick insights</b><ul>${insights.map(t => `<li>${t}</li>`).join('')}</ul></div>`;
 }
@@ -131,7 +131,7 @@ function table(list, grouped){
     rows += `<tr><td><a href="#${i.domain}" style="color:inherit;text-decoration:none;font-weight:600">${esc(i.name)}</a>${i.comment ? `<div class="sm">${esc(i.comment)}</div>` : ''}${i.note ? `<div class="sm" style="color:var(--fair-i)">${esc(i.note)}</div>` : ''}</td>
       <td class="r">${fmtN(i.num)}<div class="sm">${esc(i.numLabel)}</div></td>
       <td class="r">${fmtN(i.den)}<div class="sm">${esc(i.denLabel)}</div></td>
-      <td class="r" style="font-weight:700">${fmtP(i.pct)}${i.dummy ? '<div class="sm" style="color:var(--chk-i)">dummy</div>' : ''}${i.scope === 'state' ? '<div class="sm" style="color:var(--blue-i)">state value</div>' : ''}</td><td>${chip(i.status)}<div class="sm" style="margin-top:4px">${esc(i.band)}</div></td><td class="sm">${esc(i.source || '—')}</td></tr>`;
+      <td class="r" style="font-weight:700">${fmtP(i.pct)}${i.dummy ? '<div class="sm" style="color:var(--chk-i)">No Data</div>' : ''}${i.scope === 'state' ? '<div class="sm" style="color:var(--blue-i)">state value</div>' : ''}</td><td>${chip(i.status)}<div class="sm" style="margin-top:4px">${esc(i.band)}</div></td><td class="sm">${esc(i.source || '—')}</td></tr>`;
   });
   return `<div class="tblwrap"><table><thead><tr><th>Indicator</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th>Status</th><th>Source</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -153,7 +153,7 @@ function projector(){
 }
 const PROJ = projector();
 const PATHS = Object.fromEntries(D.lgas.map(l => [l.key, l.coords.map(poly => poly.map(r => 'M' + r.map(pt => PROJ.p(pt).join(',')).join('L') + 'Z').join('')).join('')]));
-const dummyTag = `<span class="chip" style="background:var(--chk-t);border-color:transparent;color:var(--chk-i);padding:3px 10px">Dummy</span>`;
+const dummyTag = `<span class="chip" style="background:var(--chk-t);border-color:transparent;color:var(--chk-i);padding:3px 10px">No Data</span>`;
 const stateTag = `<span class="chip" style="background:var(--blue-t);border-color:transparent;color:var(--blue-i);padding:3px 10px" title="No LGA breakdown for this indicator">State value</span>`;
 const realTag = `<span class="chip" style="background:var(--good-t);border-color:transparent;color:var(--good-i);padding:3px 10px">Real data</span>`;
 
@@ -170,7 +170,7 @@ function mapSection(uid, scope){
     <div class="mapwrap"><div><div class="map"></div><div class="mlegend"></div><div class="detail" style="display:block"></div></div>
     <div><div style="font-size:13px;font-weight:700;margin-bottom:8px" class="rtitle"></div><div class="rank"></div></div></div>
     </div>
-  <div class="notice poc"><b>Proof of concept</b> · LGA values for the indicators are <b>dummy figures</b> generated around the state value. Only “HPV doses given” uses the real LGA figures from the workbook.</div></section>`;
+  <div class="notice poc"><b>Proof of concept</b> · LGA values for the indicators are <b>No Data</b> and recorded as 0. Only “HPV doses given” uses the real LGA figures from the workbook.</div></section>`;
 }
 function initMap(uid){
   const root = document.getElementById(uid); if (!root) return;
@@ -208,7 +208,7 @@ function initMap(uid){
     const rows = ms.filter(m => m.ind).map(m => { const r = m.row(sel); return `<tr><td>${esc(m.label)}</td><td class="r">${fmtN(r.num)}</td><td class="r">${fmtN(r.den)}</td><td class="r" style="font-weight:700">${fmtP(r.pct)}</td><td>${chip(r.status)}</td></tr>`; }).join('');
     box.innerHTML = `<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px"><div style="font-weight:800;font-family:var(--head);font-size:17px">${esc(LGAN[sel])} LGA profile</div><button class="tab" data-close>Close</button></div>
       ${scope === 'all' || scope === 'd1' ? `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px">${[['HPV doses (real)', fmtN(h.total)], ['Age 9 · fixed', fmtN(h.fixed9)], ['Age 9 · outreach', fmtN(h.out9)], ['10–14 · fixed', fmtN(h.fixed1014)], ['10–14 · outreach', fmtN(h.out1014)]].map(([l,x]) => `<div><div class="l">${l}</div><div class="x">${x}</div></div>`).join('')}</div>` : ''}
-      ${rows ? `<div class="tblwrap"><table class="ptbl" style="min-width:0"><thead><tr><th>Indicator (dummy LGA values)</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
+      ${rows ? `<div class="tblwrap"><table class="ptbl" style="min-width:0"><thead><tr><th>Indicator (LGA values: No Data)</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div>` : ''}`;
   }
   selEl.addEventListener('change', () => { metric = ms.find(m => m.k === selEl.value); draw(); });
   root.addEventListener('click', e => {
@@ -220,7 +220,7 @@ function initMap(uid){
   root.addEventListener('mousemove', e => {
     const p = e.target.closest('path[data-k]'); if (!p){ tip.style.display = 'none'; return; }
     const k = p.dataset.k, r = metric.row(k);
-    tip.innerHTML = `<b>${esc(LGAN[k])}</b><br>${esc(metric.label)}: <b>${metric.fmt(metric.v(k))}</b>${r.den != null ? `<br>${fmtN(r.num)} of ${fmtN(r.den)}` : ''}${metric.rated ? `<br>${ST[metric.st(k)].label}` : ''}<br><span style="opacity:.7">${metric.real ? 'Real data' : 'Dummy data'}</span>`;
+    tip.innerHTML = `<b>${esc(LGAN[k])}</b><br>${esc(metric.label)}: <b>${metric.fmt(metric.v(k))}</b>${r.den != null ? `<br>${fmtN(r.num)} of ${fmtN(r.den)}` : ''}${metric.rated ? `<br>${ST[metric.st(k)].label}` : ''}<br><span style="opacity:.7">${metric.real ? 'Real data' : 'No Data'}</span>`;
     tip.style.display = 'block';
     tip.style.left = Math.min(e.clientX + 14, innerWidth - 270) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
   });
@@ -241,7 +241,7 @@ function applyFilter(){
     if (!i.lga) return {...i, scope:'state'};
     const r = i.lga[k];
     return {...i, num:r.num, den:r.den, pct:r.pct, status:r.status, dummy:true, scope:'lga',
-      note:`Dummy LGA value for ${LGAN[k]}${i.id === 'd1-3' ? ' (doses are real; the girls 9–14 denominator is dummy)' : ''}. Lagos State value: ${fmtP(i.pct)}.`};
+      note:`No Data for ${LGAN[k]} (recorded as 0)${i.id === 'd1-3' ? '; doses are real, the girls 9–14 denominator has no data' : ''}. Lagos State value: ${fmtP(i.pct)}.`};
   });
 }
 function filterBar(){
@@ -252,7 +252,7 @@ function filterBar(){
 }
 function lgaNotice(){
   const nL = IND.filter(i => i.scope === 'lga').length, nS = IND.filter(i => i.scope === 'state').length;
-  return `<div class="notice" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span><b>LGA view: ${esc(LGAN[FILTER.lga])}</b> · ${nL} indicators show this LGA's (dummy) values; ${nS} exist at state level only and show the Lagos value, marked “State value”.</span><button class="tab" data-flt-clear>Show all LGAs</button></div>`;
+  return `<div class="notice" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span><b>LGA view: ${esc(LGAN[FILTER.lga])}</b> · ${nL} indicators have no LGA data yet (shown as 0, No Data); ${nS} exist at state level only and show the Lagos value, marked “State value”.</span><button class="tab" data-flt-clear>Show all LGAs</button></div>`;
 }
 
 /* ---------- breakdown window ---------- */
@@ -267,13 +267,13 @@ function specFor(key){
       <p><b>Numerator:</b> ${esc(i.numLabel)}<br><b>Denominator:</b> ${esc(i.denLabel)}</p>
       <p><b>Status bands:</b> ${esc(i.band)}${i.basis === 'default' ? ' (scorecard default; the sheet gives none)' : ''}. ${i.rule[0] === 'lower' ? 'Lower is better.' : i.rule[0] === 'higher' ? 'Higher is better.' : 'Not rated: no target or direction is set.'}</p>
       <p><b>Source:</b> ${esc(i.source || 'not recorded')}${i.comment ? `<br><b>Workbook comment:</b> ${esc(i.comment)}` : ''}${i.note ? `<br><b>Note:</b> ${esc(i.note)}` : ''}</p>
-      <p>${b.lga ? 'LGA values are dummy figures for this proof of concept.' : 'This indicator is reported for the state only; there is no LGA breakdown.'}</p>`;
+      <p>${b.lga ? 'LGA values are No Data (recorded as 0) for this proof of concept.' : 'This indicator is reported for the state only; there is no LGA breakdown.'}</p>`;
     const note = i.note || '';
     if (!b.lga) return {note, title:`${i.name}: state value`, sub:`${where === 'Lagos State' ? 'Lagos State' : 'Lagos State (no LGA breakdown)'} · ${D.period}`, explain,
       tiles:[['Numerator', fmtN(b.num)], ['Denominator', fmtN(b.den)], ['Value', fmtP(b.pct)], ['Status', ST_LABEL(b.status)]],
       cols:['Area', 'Numerator', 'Denominator', 'Value (%)', 'Status'], rows:[['Lagos State', b.num, b.den, b.pct, ST_LABEL(b.status)]], file:i.id};
     const ks = Object.keys(b.lga).sort((x, y) => b.lga[y].pct - b.lga[x].pct);
-    return {note, title:`${i.name}: by LGA`, sub:`Breakdown from the indicator card · ${D.period} · LGA values are dummy${i.id === 'd1-3' ? ' (doses real)' : ''}`, explain,
+    return {note, title:`${i.name}: by LGA`, sub:`Breakdown from the indicator card · ${D.period} · LGA values: No Data${i.id === 'd1-3' ? ' (doses real)' : ''}`, explain,
       tiles:ks.map(k => [LGAN[k], fmtP(b.lga[k].pct), k === FILTER.lga]),
       cols:['LGA', 'Numerator', 'Denominator', 'Value (%)', 'Status'],
       rows:[['Lagos State (reported)', b.num, b.den, b.pct, ST_LABEL(b.status)], ...ks.map(k => [LGAN[k], b.lga[k].num, b.lga[k].den, b.lga[k].pct, ST_LABEL(b.lga[k].status)])], file:i.id + '_by_lga'};
@@ -282,19 +282,19 @@ function specFor(key){
     const st = BASE.map(i => i.lga ? i.lga[l.key].status : i.status), k = {}; ORDER.forEach(x => k[x] = 0); st.forEach(x => k[x]++);
     return {key:l.key, name:l.name, k, score:scoreOf(k)};
   });
-  const lgaNote = 'LGA figures use each indicator’s (dummy) LGA value where one exists and the state value otherwise.';
+  const lgaNote = 'LGA figures use each indicator’s LGA value where one exists (No Data, counted as no data) and the state value otherwise.';
   const doms = DOMS.map(d => { const l = IND.filter(i => i.domain === d.id), k = count(l); return {d, l, k, score:scoreOf(k)}; });
-  const indRows = list => list.map(i => [i.id, `Domain ${domNo(i.domain)}`, i.name, i.num, i.den, i.pct, ST_LABEL(i.status), i.dummy ? 'dummy' : i.scope === 'state' ? 'state value' : 'workbook']);
+  const indRows = list => list.map(i => [i.id, `Domain ${domNo(i.domain)}`, i.name, i.num, i.den, i.pct, ST_LABEL(i.status), i.dummy ? 'No Data' : i.scope === 'state' ? 'state value' : 'workbook']);
   const indCols = ['ID', 'Domain', 'Indicator', 'Numerator', 'Denominator', 'Value (%)', 'Status', 'Origin'];
   if (id === 'score') return {title:'Scorecard score: by domain', sub:`${where} · ${D.period} · on track = 100, needs attention = 50, off track = 0`,
     explain:'<p>The score averages the rated indicators in each domain: on track counts 100, needs attention 50 and off track 0. Context-only indicators and values flagged “Check data” are left out. The overall score uses all rated indicators together, so it is not the average of the domain scores.</p>',
     tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, x.score == null ? '—' : x.score + ' /100']),
     cols:['Domain', 'Rated', 'On track', 'Needs attention', 'Off track', 'Score'], rows:doms.map(x => [x.d.name, x.k.good + x.k.fair + x.k.poor, x.k.good, x.k.fair, x.k.poor, x.score]), file:'score_by_domain',
-    lga:{note:lgaNote, tiles:lgaRows.slice().sort((a, b) => b.score - a.score).map(r => [r.name, r.score + ' /100', r.key === FILTER.lga]),
+    lga:{note:lgaNote, tiles:lgaRows.slice().sort((a, b) => (b.score ?? -1) - (a.score ?? -1)).map(r => [r.name, r.score == null ? '—' : r.score + ' /100', r.key === FILTER.lga]),
       cols:['LGA', 'Rated', 'On track', 'Needs attention', 'Off track', 'Score'], rows:lgaRows.map(r => [r.name, r.k.good + r.k.fair + r.k.poor, r.k.good, r.k.fair, r.k.poor, r.score])}};
   if (id === 'all') return {title:'Indicators tracked: by domain', sub:`${where} · ${D.period} · ${IND.length} indicators`,
-    explain:'<p>All scorecard indicators. “Real” figures come from the workbook (or values published from the admin console); “dummy” figures are simulated for this proof of concept until real data arrives.</p>',
-    tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, `${x.l.length} · ${x.l.filter(i => !i.dummy).length} real`]), cols:indCols, rows:indRows(IND), file:'all_indicators'};
+    explain:'<p>All scorecard indicators. “Real” figures come from the workbook (or values published from the admin console); “No Data” indicators are recorded as 0 until real data arrives.</p>',
+    tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, `${x.l.length} · ${x.l.filter(i => i.status !== 'nodata').length} real`]), cols:indCols, rows:indRows(IND), file:'all_indicators'};
   const lab = ST[id].label, list = IND.filter(i => i.status === id);
   return {title:`${lab}: by domain`, sub:`${where} · ${D.period} · ${list.length} indicators`,
     explain:`<p>Indicators rated “${lab}” against their bands. ${id === 'good' ? 'They meet the on-track threshold.' : id === 'fair' ? 'They are between the off-track and on-track thresholds.' : 'They are below the lowest band (or above it, where lower is better).'}</p>`,
@@ -363,11 +363,11 @@ const ratio = i => i.rule[0] === 'higher' ? i.pct / i.rule[1] : i.pct <= 0 ? 9 :
 const target = i => i.rule[0] === 'higher' ? `target ≥${i.rule[1]}%` : `target <${i.rule[1]}%`;
 function prow(i){
   return `<a class="prow" href="#${i.domain}"><span class="dn" title="Domain ${domNo(i.domain)}">${domNo(i.domain)}</span>
-    <span><span class="nm" style="display:block">${esc(i.name)}</span><span class="sm" style="font-size:12px;color:var(--muted)">${target(i)}${i.dummy ? ' · dummy' : ''}</span></span>
+    <span><span class="nm" style="display:block">${esc(i.name)}</span><span class="sm" style="font-size:12px;color:var(--muted)">${target(i)}${i.dummy ? ' · No Data' : ''}</span></span>
     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="pv">${fmtP(i.pct)}</span>${chip(i.status)}</span></a>`;
 }
 function summaryPage(){
-  const c = count(IND), rated = c.good + c.fair + c.poor, nDummy = IND.filter(i => i.dummy).length, withData = IND.length - c.nodata - nDummy;
+  const c = count(IND), rated = c.good + c.fair + c.poor, withData = IND.length - c.nodata;
   const domStats = DOMS.map(d => { const l = domInd(d.id), k = count(l); return {d, l, k, rated:k.good+k.fair+k.poor, score:scoreOf(k)}; });
   const worst = domStats.filter(s => s.rated).sort((a,b) => a.score - b.score)[0];
   const best = domStats.filter(s => s.rated).sort((a,b) => b.score - a.score)[0];
@@ -376,17 +376,17 @@ function summaryPage(){
   const overall = scoreOf(c);
   const ins = [
     `Overall scorecard score is ${overall} out of 100: ${c.good} of ${rated} rated indicators on track, ${c.fair} need attention, ${c.poor} off track.`,
-    `${esc(best.d.name)} scores highest (${best.score}); ${esc(worst.d.name)} scores lowest (${worst.score}).`,
-    `Furthest from target: ${lagging.slice(0,3).map(i => `${esc(i.name.charAt(0).toLowerCase() + i.name.slice(1))} (${fmtP(i.pct)})`).join('; ')}.`,
-    `${withData} of ${IND.length} indicators have real figures; ${nDummy} blank ones are filled with dummy values for this proof of concept.`,
-  ];
+    best ? `${esc(best.d.name)} scores highest (${best.score}); ${esc(worst.d.name)} scores lowest (${worst.score}).` : '',
+    lagging.length ? `Furthest from target: ${lagging.slice(0,3).map(i => `${esc(i.name.charAt(0).toLowerCase() + i.name.slice(1))} (${fmtP(i.pct)})`).join('; ')}.` : '',
+    `${withData} of ${IND.length} indicators have real figures; ${c.nodata} have No Data (shown as 0).`,
+  ].filter(Boolean);
   const other = k => k.check + k.context + k.nodata;
   return `<main id="pg-summary" hidden>
   ${header('Scorecard summary', `Lagos State · adolescents and young people aged 10–24 · ${D.period} · ${IND.length} indicators across 6 domains`, 'grid', ins)}
   <section class="xp-able"><div class="sh"><div><h2>Headlines</h2><div class="sub">Status counts across all six domains. Click a card to open its breakdown.</div></div>${xpTools('kpi:score')}</div>
   <div class="grid g-kpi">
     ${kpi('Scorecard score', `${overall}<span style="font-size:16px;color:var(--muted);font-weight:700"> /100</span>`, 'On track = 100, needs attention = 50, off track = 0', 'var(--accent)', 'var(--acc-t)', 'grid', 'kpi:score')}
-    ${kpi('Indicators tracked', IND.length, `${withData} real · ${nDummy} dummy`, '#3B8FD4', 'var(--blue-t)', 'list', 'kpi:all')}
+    ${kpi('Indicators tracked', IND.length, `${withData} real · ${c.nodata} No Data`, '#3B8FD4', 'var(--blue-t)', 'list', 'kpi:all')}
     ${kpi('On track', c.good, `of ${rated} rated indicators`, ST.good.hex, ST.good.tint, 'check', 'kpi:good')}
     ${kpi('Needs attention', c.fair, `of ${rated} rated indicators`, '#E0902B', ST.fair.tint, 'bang', 'kpi:fair')}
     ${kpi('Off track', c.poor, `of ${rated} rated indicators`, ST.poor.hex, ST.poor.tint, 'x', 'kpi:poor')}
@@ -395,11 +395,11 @@ function summaryPage(){
     ${xpTools('kpi:score', `<div class="legend">${['good','fair','poor','check','context'].map(k => `<span><span class="sw" style="background:${ST[k].hex}"></span>${ST[k].label}</span>`).join('')}</div>`)}</div>
   <div class="tblwrap"><table><thead><tr><th>Domain</th><th class="c">Indicators</th><th style="min-width:160px">Status mix</th><th class="c">On track</th><th class="c">Needs attention</th><th class="c">Off track</th><th class="c">Other</th><th>Score</th></tr></thead><tbody>
   ${domStats.map(({d,l,k,score}) => `<tr class="link" data-href="${d.id}"><td><a href="#${d.id}" style="color:inherit;text-decoration:none;font-weight:700"><span class="sm" style="font-weight:600">Domain ${domNo(d.id)}</span><br>${esc(d.name)}</a></td>
-    <td class="c">${l.length}<div class="sm">${l.filter(i => !i.dummy && i.pct != null).length} real${l.some(i => i.dummy) ? ` · ${l.filter(i => i.dummy).length} dummy` : ''}</div></td>
+    <td class="c">${l.length}<div class="sm">${l.filter(i => i.status !== 'nodata').length} real${l.some(i => i.status === 'nodata') ? ` · ${l.filter(i => i.status === 'nodata').length} No Data` : ''}</div></td>
     <td style="vertical-align:middle">${segMini(l)}</td><td class="c">${k.good || '–'}</td><td class="c">${k.fair || '–'}</td><td class="c">${k.poor || '–'}</td><td class="c">${other(k) || '–'}</td><td style="vertical-align:middle">${scoreCell(score)}</td></tr>`).join('')}
   <tr><td style="font-weight:800">All domains</td><td class="c" style="font-weight:700">${IND.length}</td><td style="vertical-align:middle">${segMini(IND)}</td><td class="c" style="font-weight:700">${c.good}</td><td class="c" style="font-weight:700">${c.fair}</td><td class="c" style="font-weight:700">${c.poor}</td><td class="c" style="font-weight:700">${other(c)}</td><td style="vertical-align:middle">${scoreCell(overall)}</td></tr>
   </tbody></table></div>
-  <div class="sub">Other = context-only indicators (no target) and values flagged “Check data”. Score = average of rated indicators, where on track = 100, needs attention = 50 and off track = 0.</div></section>
+  <div class="sub">Other = context-only indicators (no target), values flagged “Check data” and No Data. Score = average of rated indicators, where on track = 100, needs attention = 50 and off track = 0.</div></section>
   ${mapSection('map-summary', 'all')}
   <details class="all"><summary><span>All ${IND.length} indicators<span class="sub" style="display:block;font-weight:500">Full table with numerators, denominators, status and sources</span></span><span class="chev">${ico('chev',20)}</span></summary>
   <section class="xp-able"><div class="sh"><div class="tabs" id="flt">${['all', ...ORDER.filter(k => c[k])].map((k,ix) => `<button class="tab${ix?'':' on'}" data-f="${k}">${k==='all'?'All':ST[k].label} (${k==='all'?IND.length:c[k]})</button>`).join('')}</div>${xpTools('kpi:all')}</div>
@@ -416,10 +416,10 @@ function domainPage(d){
   if (best.length) ins.push(`On track: ${best.map(i => `${esc(i.name)} (${fmtP(i.pct)})`).join('; ')}.`);
   if (bad.length) ins.push(`Off track: ${bad.map(i => `${esc(i.name)} (${fmtP(i.pct)})`).join('; ')}.`);
   l.filter(i => i.status === 'check').forEach(i => ins.push(`${esc(i.name)} reads ${fmtP(i.pct)}: ${esc(i.note.toLowerCase())}`));
-  if (gaps.length) ins.push(`${gaps.length} indicator${gaps.length>1?'s have':' has'} no real figures yet (dummy values shown).`);
+  if (gaps.length) ins.push(`${gaps.length} indicator${gaps.length>1?'s have':' has'} no real figures yet (No Data, shown as 0).`);
   return `<main id="pg-${d.id}" hidden>
   ${header(`Domain ${domNo(d.id)} · ${esc(d.name)}`, `Lagos State · ${D.period} · ${l.length} indicator${l.length>1?'s':''} · ${l.length - gaps.length} with real figures`, d.icon, ins)}
-  ${gaps.length ? `<div class="notice"><b>Awaiting data</b> · these indicators have no usable figures in the workbook; dummy values are shown until real data arrives.<div>${gaps.map(i => `<span class="tag" title="${esc(i.note)}">${esc(i.name)}</span>`).join('')}</div></div>` : ''}
+  ${gaps.length ? `<div class="notice"><b>Awaiting data</b> · these indicators have no usable figures in the workbook; they show 0 (No Data) until real data arrives.<div>${gaps.map(i => `<span class="tag" title="${esc(i.note)}">${esc(i.name)}</span>`).join('')}</div></div>` : ''}
   <section class="xp-able"><div class="sh"><div><h2>Indicators</h2><div class="sub">Bar colour shows status; dark ticks mark the band thresholds. Click a card for its LGA breakdown.</div></div><div style="min-width:260px;flex:0 1 360px">${segBar(l)}</div>${xpTools('')}</div>
   <div class="grid g-card">${l.map(indCard).join('')}</div></section>
   ${mapSection('map-' + d.id, d.id)}

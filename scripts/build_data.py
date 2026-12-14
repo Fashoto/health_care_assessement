@@ -8,7 +8,6 @@ Usage:
     python3 scripts/build_data.py [workbook.xlsx] [lga_boundaries.sqlite]
 """
 import json
-import random
 import re
 import sys
 from pathlib import Path
@@ -220,48 +219,29 @@ def read_hpv(wb):
     return rows
 
 
-# ---- Proof-of-concept dummy data (clearly flagged `dummy` in data.js) ----
-# Figures for indicators the workbook leaves blank: (numerator, denominator).
-DUMMY_STATE = {
-    "d1-10": (38, 2150),
-    "d3-2": (612, 892),
-    "d3-4": (140, 415),
-    "d4-2": (2265000, 3484603),
-    "d5-1": (3, 5),
-    "d5-3": (21, 57),
-    "d5-4": (1240, 4130),
-}
+# ---- Placeholder records (flagged `dummy` in data.js, shown as "No Data") ----
+# Indicators the workbook leaves blank. They are recorded as 0 (numerator,
+# denominator and value) with status "nodata" until real figures arrive.
+DUMMY_STATE = {"d1-10", "d3-2", "d3-4", "d4-2", "d5-1", "d5-3", "d5-4"}
 # State-level only: policy, budget and planning measures have no LGA split.
 NO_LGA = {"d3-5", "d3-6", "d3-7", "d3-9", "d5-1", "d5-2", "d5-3", "d5-5", "d5-6"}
 
 
 def add_dummy(indicators, hpv):
-    rng = random.Random(2025)
     keys = [h["key"] for h in hpv]
-    raw = [rng.uniform(0.4, 1.6) for _ in keys]
-    weights = [w / sum(raw) for w in raw]
     for i in indicators:
         i["dummy"] = False
         if i["status"] == "nodata" and i["id"] in DUMMY_STATE:
-            n, d = DUMMY_STATE[i["id"]]
-            i.update(num=n, den=d, pct=n / d * 100, dummy=True,
-                     note=(i["note"] + " " if i["note"] else "") + "Dummy figure shown for the proof of concept.")
-            i["status"] = rate(i["rule"], i["pct"])
+            i.update(num=0, den=0, pct=0, dummy=True, status="nodata",
+                     note=(i["note"] + " " if i["note"] else "") + "No data yet: recorded as 0.")
         i["lga"] = None
         if i["id"] in NO_LGA or i["pct"] is None or i["status"] == "check":
             continue
+        # LGA splits have no real figures (only HPV doses do): recorded as 0.
         rows = {}
-        for k, w in zip(keys, weights):
-            den = max(1, round(i["den"] * w * rng.uniform(0.85, 1.15)))
-            pct = min(100.0, max(0.0, i["pct"] * rng.uniform(0.45, 1.55)))
-            if i["id"] == "d1-3":  # HPV: real doses per LGA, dummy girls 9-14 denominator
-                n = next(h["total"] for h in hpv if h["key"] == k)
-                den = max(n, den)
-            else:
-                n = round(den * pct / 100)
-            p = n / den * 100
-            st = "context" if i["rule"][0] == "context" else rate(i["rule"], p)
-            rows[k] = {"num": n, "den": den, "pct": round(p, 3), "status": st}
+        for k in keys:
+            n = next(h["total"] for h in hpv if h["key"] == k) if i["id"] == "d1-3" else 0
+            rows[k] = {"num": n, "den": 0, "pct": 0, "status": "nodata"}
         i["lga"] = rows
 
 

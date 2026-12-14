@@ -52,6 +52,14 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 .cbadge{margin-top:8px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:var(--ctx-t);color:var(--ctx-i)}
 .cbadge.ok{background:var(--good-t);color:var(--good-i)}.cbadge.beta{background:var(--blue-t);color:var(--blue-i)}.cbadge.srv{background:var(--fair-t);color:var(--fair-i)}
 .toast{position:fixed;bottom:20px;right:20px;background:#0F172A;color:#fff;padding:12px 16px;border-radius:12px;font-size:14px;z-index:50;max-width:380px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.sc-tbl{min-width:900px}.sc-tbl td{vertical-align:middle}
+.sc-tbl .sc-area{font-weight:800;text-transform:uppercase;font-size:12.5px;letter-spacing:.03em;background:var(--soft);text-align:center;max-width:160px}
+.sc-tbl .sc-cell{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;border:2px solid var(--surface);min-width:76px}
+.sc-ed td{padding:6px}.sc-ed .in{min-width:120px}.sc-ed .sc-in{min-width:80px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-legend{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:13px;margin:6px 0 12px}.sc-legend>span{display:inline-flex;align-items:center;gap:6px}
+.sc-sw{display:inline-block;padding:3px 10px;border-radius:6px;font-weight:700;font-size:12px;border:1px solid var(--line)}
+.sc-title{margin:0 0 4px}
+@media print{nav,.sc-noprint,header.top .hr,.toast{display:none!important}.shell{display:block}.sc-print .tblwrap{overflow:visible;max-height:none;border:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 </head>
 <body>
@@ -60,6 +68,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
     <div style="display:flex;align-items:center;gap:12px"><div class="hicon" style="width:44px;height:44px;border-radius:13px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
     <div style="flex:1"><h1 style="font-size:22px">Admin console</h1><div class="sub">Lagos AYP Health Scorecard</div></div><span id="apLogin"></span></div>
     <div class="notice" id="nextMsg" hidden style="font-size:13px">Sign in to view the dashboard.</div>
+    <div class="notice" id="storeMsg" hidden style="font-size:13px">This browser is blocking site data, so accounts and changes last only until this tab is closed. In Chrome: Settings → Privacy and security → Site settings → On-device site data → allow sites to save data.</div>
     <label class="f">Username<input class="in" id="lu" name="username" autocomplete="username" required></label>
     <label class="f">Password<input class="in" id="lp" name="password" type="password" autocomplete="current-password" required></label>
     <div class="err" id="lerr" role="alert"></div>
@@ -86,10 +95,11 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
     <a class="nv" href="#mapping" data-nav="mapping"><span class="n">3</span><span>Indicator mapping</span></a>
     <a class="nv" href="#import" data-nav="import"><span class="n">4</span><span>Import Excel / CSV</span></a>
     <a class="nv" href="#sync" data-nav="sync"><span class="n">5</span><span>Sync &amp; publish</span></a>
-    <a class="nv" href="#api" data-nav="api"><span class="n">6</span><span>Data API</span></a>
-    <a class="nv" href="#log" data-nav="log"><span class="n">7</span><span>Activity log</span></a>
-    <a class="nv" href="#settings" data-nav="settings"><span class="n">8</span><span>Settings</span></a>
-    <a class="nv" href="#users" data-nav="users" id="navUsers"><span class="n">9</span><span>Users</span></a>
+    <a class="nv" href="#scorecard" data-nav="scorecard"><span class="n">6</span><span>Scorecard builder</span></a>
+    <a class="nv" href="#api" data-nav="api"><span class="n">7</span><span>Data API</span></a>
+    <a class="nv" href="#log" data-nav="log"><span class="n">8</span><span>Activity log</span></a>
+    <a class="nv" href="#settings" data-nav="settings"><span class="n">9</span><span>Settings</span></a>
+    <a class="nv" href="#users" data-nav="users" id="navUsers"><span class="n">10</span><span>Users</span></a>
     <div class="nav-sep">Go to</div>
     <a class="nv" href="dashboard.html"><span class="n">←</span><span>Dashboard</span></a><a class="nv" href="index.html"><span class="n">⌂</span><span>Home</span></a>
     <div class="nav-foot"><span id="who"></span><br><button class="btn sm" id="signout" style="margin-top:8px;background:transparent;color:var(--nav-ink);border-color:rgba(255,255,255,.25)">Sign out</button></div>
@@ -382,7 +392,7 @@ const PANES = {
     ${res ? `<div class="tblwrap"><table><thead><tr><th><input type="checkbox" id="selAll" aria-label="Select all ok rows" checked></th><th>Indicator</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th class="r">Dashboard now</th><th>Result</th></tr></thead><tbody>
     ${res.rows.map(r => { const i = IND.find(x => x.id === r.id), cur = pub[r.id] ? pub[r.id].num / pub[r.id].den * 100 : i.pct;
       return `<tr><td>${r.ok ? `<input type="checkbox" data-pub="${r.id}" checked aria-label="Publish ${esc(i.name)}">` : ''}</td><td><b>${esc(i.name)}</b><div class="sm">${esc(r.srcName || '')}</div></td><td class="r">${fmtN(r.num)}</td><td class="r">${fmtN(r.den)}</td>
-      <td class="r" style="font-weight:700">${r.ok ? (r.num / r.den * 100).toFixed(2) + '%' : '—'}</td><td class="r">${cur == null ? '—' : cur.toFixed(2) + '%'}${pub[r.id] ? '<div class="sm">published</div>' : i.dummy ? '<div class="sm">dummy</div>' : ''}</td>
+      <td class="r" style="font-weight:700">${r.ok ? (r.num / r.den * 100).toFixed(2) + '%' : '—'}</td><td class="r">${cur == null ? '—' : cur.toFixed(2) + '%'}${pub[r.id] ? '<div class="sm">published</div>' : i.dummy ? '<div class="sm">No Data</div>' : ''}</td>
       <td>${r.ok ? '<span class="badge b-ok">OK</span>' : `<span class="badge b-bad">Failed</span><div class="sm" style="max-width:320px">${esc(r.err)}</div>`}</td></tr>`; }).join('')}
     </tbody></table></div>` : ''}`;
   },
@@ -485,7 +495,7 @@ function feed(){
     indicators:IND.map(i => { const p = pub[i.id], num = p ? p.num : i.num, den = p ? p.den : i.den;
       return {id:i.id, domain:DOMS.find(d => d.id === i.domain).name, name:i.name, numerator:num, denominator:den,
         value_pct: num != null && den ? +(num / den * 100).toFixed(3) : null, bands:i.band,
-        origin: p ? 'published' : i.dummy ? 'dummy' : 'workbook', source: p ? p.source : i.source}; })};
+        origin: p ? 'published' : i.dummy ? 'No Data' : 'workbook', source: p ? p.source : i.source}; })};
 }
 
 /* ---------------- source dialog ---------------- */
@@ -580,6 +590,220 @@ function download(name, text, type){
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type})); a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
 
+/* ---------------- scorecard builder ---------------- */
+/* Build a colour-coded scorecard (thematic areas × indicators × periods) and compute its ratings.
+   A cell takes a value (98.5 or 98.5%) or a fraction (12/40 becomes 30.0). Saved in this browser (ayp.scorecards). */
+const SC_FP = [
+  ['Demand generation', [
+    ['Percentage of WRA who have heard about at least one FP method', 'Nigeria Demographic and Health Survey (NDHS) 2023–2024'],
+    ['Percentage of facilities supported with community mobilization for contraceptive uptake', 'FPSS Report, ISS Report, TCI Report, DHIS2'],
+    ['Percentage of facilities with Green Dot logo', 'FPSS Report, ISS Report, TCI Report, SFH Report'],
+    ['Percentage of facilities with SBCC materials', 'FPSS Report, ISS Report, SFH Report, DKT Report'],
+    ['Number of adolescents (male and female) reached with contraceptive information', 'AYSRH Reports, YEDI, TCI, UNFPA, AHI, YESGIRL', 'num']]],
+  ['Service delivery', [
+    ['Percentage of public health facilities providing FP services', 'DHIS2 and LMIS'],
+    ['Percentage of private health facilities providing FP services', 'IntegratE/Directorate of Pharmaceutical Services, ePharma4FP'],
+    ['Percentage of trained CPs and PPMVs', 'AYSRH Reports'],
+    ['Percentage of facilities with FP-trained HWs', 'NHLMIS'],
+    ['Percentage of registered private facilities reporting FP services data', 'Program Report'],
+    ['Percentage of public health facilities with trained providers for adolescent reproductive health', 'State Report (LMCU)']]],
+  ['Commodity supply', [
+    ['Number of facilities providing FP services with stock-out of any FP (bi-monthly)', 'Health Budget Performance Review', 'num', 'lower'],
+    ['LMIS reporting rate on NHLMIS', 'DFH&N, TCI'],
+    ['Number of facilities providing FP services with HWs trained on CMLS', 'Medical Officer of Health, LGA/LCDA', 'num'],
+    ['Number of LMDs held', 'Family Planning Managers', 'num']]],
+  ['Advocacy, regulations and finance', [
+    ['Percentage of state contribution to the FP budget', 'Program Reports'],
+    ['Percentage of total partner contribution to AOP (CIP)', 'FPSS Program Reports'],
+    ['Percentage of LGAs with FP budget allocation', 'TCI/MSI/DKT/DHIS2/HEFAMAA (225), TCI, DKT and MSI'],
+    ['Percentage of LGAs that contribute imprest to FP', 'DHIS2, HEFAMAA']]],
+  ['Monitoring and evaluation', [
+    ['Percentage of FP TWG meetings held', 'IntegratE, PCN, LSMOH'],
+    ['Percentage of public facilities providing FP where FPSS was conducted', 'IntegratE, PCN, Director of Pharmaceutical Services'],
+    ['Percentage of private facilities providing FP where FPSS was conducted', 'CIP Document'],
+    ['Percentage of private health facilities providing FP services integrated/uploaded into the NHMIS', 'DHIS2, HEFAMAA'],
+    ['Percentage of CPs and PPMVs providing FP services integrated into the NHMIS', 'IntegratE, PCN, LSMOH'],
+    ['Number of DQAs held', 'IntegratE, PCN, Director of Pharmaceutical Services', 'num'],
+    ['AOP implementation rate', 'CIP document']]],
+];
+const SC_COL = {green:{bg:'var(--good)', label:'Green'}, amber:{bg:'var(--fair)', label:'Amber'}, red:{bg:'var(--poor)', label:'Red'},
+  none:{bg:'var(--nod)', label:'No information'}, num:{bg:'var(--surface)', label:'Count (not rated)'}};
+const SC = {id:null, mode:'view'};
+const scAll = () => store.get('scorecards', []);
+const scCur = () => { const l = scAll(); return l.find(s => s.id === SC.id) || l[0] || null; };
+function scPut(s){ s.updated = Date.now(); const l = scAll(), ix = l.findIndex(x => x.id === s.id); if (ix < 0) l.push(s); else l[ix] = s; store.set('scorecards', l); SC.id = s.id; }
+const scRow = (area, name, source, type, dir, v) => ({id:uid(), area, name, source:source || '', type:type || 'pct', dir:dir || 'higher', v:v || {}});
+function scMake(kind, title){
+  const s = {id:'sc-' + uid(), title, bands:{green:61, amber:35}, years:[], rows:[], created:Date.now()};
+  if (kind === 'fp'){ s.years = ['2019', '2020', '2021', '2022', '2023', '2024']; SC_FP.forEach(([a, l]) => l.forEach(([n, src, t, d]) => s.rows.push(scRow(a, n, src, t, d)))); }
+  else if (kind === 'ayp'){
+    const pub = store.get('published', {}); s.years = [String(D.period)];
+    IND.forEach(i => { const p = pub[i.id], num = p ? p.num : i.num, den = p ? p.den : i.den;
+      const ok = !i.dummy && num != null && den > 0;
+      s.rows.push(scRow(DOMS.find(d => d.id === i.domain).name, i.name, p ? p.source : i.source, 'pct', i.rule[0] === 'lower' ? 'lower' : 'higher', ok ? {[D.period]:`${num}/${den}`} : {})); });
+  } else { s.years = [String(new Date().getFullYear())]; s.rows.push(scRow('Thematic area 1', 'New indicator', '')); }
+  return s;
+}
+const scParse = raw => {
+  const t = String(raw ?? '').trim().replace(/,/g, ''); if (!t) return null;
+  const m = t.match(/^(-?\d*\.?\d+)\s*\/\s*(-?\d*\.?\d+)$/);
+  if (m) return +m[2] ? +m[1] / +m[2] * 100 : null;
+  const n = Number(t.replace(/%$/, '')); return isFinite(n) ? n : null;
+};
+const scRate = (s, r, v) => { if (r.type === 'num') return 'num'; if (v == null) return 'none';
+  const x = r.dir === 'lower' ? 100 - v : v; return x >= s.bands.green ? 'green' : x >= s.bands.amber ? 'amber' : 'red'; };
+const scFmt = (r, v) => v == null ? '' : r.type === 'num' ? fmtN(v) : v.toFixed(1);
+const scAreas = s => [...new Set(s.rows.map(r => r.area || 'Unassigned'))];
+function scStats(s, rows, y){
+  const c = {green:0, amber:0, red:0, none:0}; rows.forEach(r => { if (r.type !== 'num') c[scRate(s, r, scParse(r.v[y]))]++; });
+  const rated = c.green + c.amber + c.red; return {...c, rated, score: rated ? Math.round((c.green * 100 + c.amber * 50) / rated) : null};
+}
+const scCellStyle = k => `background:${SC_COL[k].bg};color:${k === 'num' ? 'var(--ink)' : '#111'}`;
+const scBandText = s => ({green:`${s.bands.green}% – 100%`, amber:`${s.bands.amber}% – ${s.bands.green - 1}%`, red:`less than ${s.bands.amber}%`, none:'No information'});
+function scLegend(s){
+  const t = scBandText(s);
+  return `<div class="sc-legend"><span class="sm" style="font-weight:700">Score matrix</span>${['green', 'amber', 'red', 'none'].map(k => `<span><span class="sc-sw" style="${scCellStyle(k)}">${SC_COL[k].label}</span>${t[k]}</span>`).join('')}</div>`;
+}
+function scSummary(s){
+  if (!s.years.length) return '<span class="sub">Add a period to compute the scorecard.</span>';
+  const ly = s.years.at(-1), areas = scAreas(s);
+  const cell = st => `<td class="c" style="${st.score == null ? '' : scCellStyle(st.score >= s.bands.green ? 'green' : st.score >= s.bands.amber ? 'amber' : 'red')};font-weight:700">${st.score == null ? '—' : st.score}</td>`;
+  return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
+  <div class="tblwrap"><table style="min-width:0"><thead><tr><th>Period</th><th class="c">Green</th><th class="c">Amber</th><th class="c">Red</th><th class="c">No info</th><th class="c">Score /100</th></tr></thead><tbody>
+  ${s.years.map(y => { const st = scStats(s, s.rows, y); return `<tr><td style="font-weight:600">${esc(y)}</td><td class="c">${st.green}</td><td class="c">${st.amber}</td><td class="c">${st.red}</td><td class="c">${st.none}</td>${cell(st)}</tr>`; }).join('')}</tbody></table></div>
+  <div class="tblwrap"><table style="min-width:0"><thead><tr><th>Thematic area · ${esc(ly)}</th><th class="c">Rated</th><th class="c">Green</th><th class="c">Amber</th><th class="c">Red</th><th class="c">Score /100</th></tr></thead><tbody>
+  ${areas.map(a => { const st = scStats(s, s.rows.filter(r => (r.area || 'Unassigned') === a), ly); return `<tr><td style="font-weight:600">${esc(a)}</td><td class="c">${st.rated}</td><td class="c">${st.green}</td><td class="c">${st.amber}</td><td class="c">${st.red}</td>${cell(st)}</tr>`; }).join('')}</tbody></table></div></div>
+  <div class="sub" style="margin-top:8px">Score = rated indicators averaged with Green = 100, Amber = 50, Red = 0. Counts (“Number of …”) are shown but not rated; cells left blank count as No information.</div>`;
+}
+function scView(s){
+  let n = 0;
+  const body = scAreas(s).map(a => { const rs = s.rows.filter(r => (r.area || 'Unassigned') === a);
+    return rs.map((r, ix) => `<tr><td class="c">${++n}</td>${ix ? '' : `<td rowspan="${rs.length}" class="sc-area">${esc(a)}</td>`}
+      <td>${esc(r.name)}${r.type === 'num' ? '<div class="sm">count · not rated</div>' : r.dir === 'lower' ? '<div class="sm">lower is better</div>' : ''}</td><td class="sm">${esc(r.source)}</td>
+      ${s.years.map(y => { const v = scParse(r.v[y]), k = scRate(s, r, v); return `<td class="sc-cell" style="${scCellStyle(k)}" title="${esc(y)}: ${v == null ? 'No information' : scFmt(r, v) + (r.type === 'num' ? '' : '% · ' + SC_COL[k].label)}">${scFmt(r, v)}</td>`; }).join('')}</tr>`).join(''); }).join('');
+  return `<div class="tblwrap"><table class="sc-tbl"><thead><tr><th class="c">S/N</th><th>Thematic area</th><th>Indicator</th><th>Source</th>${s.years.map(y => `<th class="c">Value in percent<br>${esc(y)}</th>`).join('')}</tr></thead>
+    <tbody>${body || `<tr><td colspan="${4 + s.years.length}" class="sub">No indicators yet. Switch to Edit to add them.</td></tr>`}</tbody></table></div>`;
+}
+function scEdit(s){
+  const areas = scAreas(s);
+  return `<datalist id="scAreas">${areas.map(a => `<option value="${esc(a)}">`).join('')}</datalist>
+  <div class="tblwrap"><table class="sc-tbl sc-ed"><thead><tr><th class="c">#</th><th>Thematic area</th><th style="min-width:260px">Indicator</th><th style="min-width:180px">Source</th><th>Type</th><th>Better when</th>
+    ${s.years.map(y => `<th class="c" style="min-width:92px">${esc(y)} <button class="btn sm" style="min-height:24px;padding:0 6px" data-sa="year-del" data-y="${esc(y)}" aria-label="Remove period ${esc(y)}">×</button></th>`).join('')}<th></th></tr></thead><tbody>
+  ${s.rows.map((r, ix) => `<tr><td class="c">${ix + 1}</td>
+    <td><input class="in" list="scAreas" data-sc="${r.id}" data-f="area" value="${esc(r.area)}" aria-label="Thematic area, row ${ix + 1}"></td>
+    <td><input class="in" data-sc="${r.id}" data-f="name" value="${esc(r.name)}" aria-label="Indicator, row ${ix + 1}"></td>
+    <td><input class="in" data-sc="${r.id}" data-f="source" value="${esc(r.source)}" aria-label="Source, row ${ix + 1}"></td>
+    <td><select class="in" data-sc="${r.id}" data-f="type" aria-label="Type, row ${ix + 1}"><option value="pct"${r.type === 'pct' ? ' selected' : ''}>Percent (rated)</option><option value="num"${r.type === 'num' ? ' selected' : ''}>Count (not rated)</option></select></td>
+    <td><select class="in" data-sc="${r.id}" data-f="dir" aria-label="Direction, row ${ix + 1}"${r.type === 'num' ? ' disabled' : ''}><option value="higher"${r.dir !== 'lower' ? ' selected' : ''}>Higher</option><option value="lower"${r.dir === 'lower' ? ' selected' : ''}>Lower</option></select></td>
+    ${s.years.map(y => { const k = scRate(s, r, scParse(r.v[y])); return `<td><input class="in sc-in" data-sc="${r.id}" data-f="y:${esc(y)}" value="${esc(r.v[y] ?? '')}" style="${scCellStyle(k)}" placeholder="—" aria-label="${esc(r.name)}, ${esc(y)}"></td>`; }).join('')}
+    <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm" data-sa="row-up" data-id="${r.id}" aria-label="Move up"${ix ? '' : ' disabled'}>↑</button><button class="btn sm" data-sa="row-down" data-id="${r.id}" aria-label="Move down"${ix < s.rows.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm danger" data-sa="row-del" data-id="${r.id}" aria-label="Remove indicator">×</button></div></td></tr>`).join('')}
+  </tbody></table></div>
+  <div class="row"><button class="btn" data-sa="row-add">+ Add indicator</button><span class="sub">Type a value (98.5) or a fraction (numerator/denominator, e.g. 12/40) and the cell is rated as you type.</span></div>`;
+}
+PANES.scorecard = function(){
+  const l = scAll(), s = scCur();
+  const top = head('Scorecard builder', 'Enter indicator values by thematic area and period; each value is rated Green, Amber or Red against the score matrix');
+  if (!s) return `${top}<div class="panel" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><h2 style="margin:0">No scorecards yet</h2>
+    <p class="sub" style="margin:0">Start from the Lagos family planning layout (5 thematic areas, 26 indicators, 2019–2024), from the AYP indicators already in this console, or from a blank sheet.</p>
+    <button class="btn pri" data-sa="new">+ New scorecard</button></div>`;
+  SC.id = s.id;
+  return `${top}
+  <div class="row sc-noprint"><label class="f" style="min-width:min(100%,320px)">Scorecard<select class="in" data-sa-pick>${l.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
+    <div class="row" style="align-self:flex-end"><button class="btn pri" data-sa="new">+ New</button><button class="btn" data-sa="dup">Duplicate</button><button class="btn danger" data-sa="del">Delete</button></div></div>
+  <div class="panel sc-noprint"><div class="fgrid">
+    <label class="f" style="grid-column:span 2">Title<input class="in" data-scs="title" value="${esc(s.title)}"></label>
+    <label class="f">Green from (%)<input class="in" type="number" min="1" max="100" data-scs="green" value="${s.bands.green}"></label>
+    <label class="f">Amber from (%)<input class="in" type="number" min="0" max="99" data-scs="amber" value="${s.bands.amber}"></label></div></div>
+  <div class="sh sc-noprint"><div class="tabs" role="tablist"><button class="tab${SC.mode === 'view' ? ' on' : ''}" role="tab" data-sa="mode" data-m="view">Scorecard</button><button class="tab${SC.mode === 'edit' ? ' on' : ''}" role="tab" data-sa="mode" data-m="edit">Edit values</button></div>
+    <div class="row"><button class="btn" data-sa="year-add">+ Add period</button><button class="btn" data-sa="csv">Export CSV</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" accept=".csv,text/csv" id="scFile" hidden></label><button class="btn" data-sa="print">Print / PDF</button></div></div>
+  <section class="sc-print"><h2 class="sc-title">${esc(s.title)}</h2>${scLegend(s)}
+  ${SC.mode === 'edit' ? scEdit(s) : scView(s)}
+  <h2 style="margin-top:18px">Computed scores</h2><div id="scSum">${scSummary(s)}</div></section>
+  <div class="sub sc-noprint">${s.rows.length} indicators · ${s.years.length} period${s.years.length === 1 ? '' : 's'} · saved in this browser ${fmtT(s.updated)}. CSV columns: thematic_area, indicator, source, type (pct/num), better_when (higher/lower), then one column per period.</div>`;
+};
+const scCsvCell = v => /[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');
+function scToCsv(s){
+  return [['thematic_area', 'indicator', 'source', 'type', 'better_when', ...s.years], ...s.rows.map(r => [r.area, r.name, r.source, r.type, r.dir, ...s.years.map(y => r.v[y] ?? '')])].map(r => r.map(scCsvCell).join(',')).join('\n');
+}
+function scFromCsv(text, s){
+  const t = parseCSV(text.replace(/^﻿/, '')); if (t.length < 2) throw new Error('The file has no rows.');
+  const h = t[0].map(x => String(x).trim()), hl = h.map(x => x.toLowerCase());
+  const ci = k => hl.indexOf(k), ia = ci('thematic_area'), ii = ci('indicator');
+  if (ia < 0 || ii < 0) throw new Error('Columns thematic_area and indicator are required (export a CSV to see the layout).');
+  const fixed = ['thematic_area', 'indicator', 'source', 'type', 'better_when'], years = h.filter((x, ix) => x && !fixed.includes(hl[ix]));
+  s.years = years; s.rows = t.slice(1).filter(r => String(r[ii] ?? '').trim()).map(r => {
+    const v = {}; years.forEach(y => { const x = String(r[h.indexOf(y)] ?? '').trim(); if (x) v[y] = x; });
+    const ty = String(r[ci('type')] ?? '').trim().toLowerCase(), dr = String(r[ci('better_when')] ?? '').trim().toLowerCase();
+    return scRow(String(r[ia] ?? '').trim(), String(r[ii]).trim(), String(r[ci('source')] ?? '').trim(), ty === 'num' ? 'num' : 'pct', dr === 'lower' ? 'lower' : 'higher', v);
+  });
+  return s;
+}
+function scNewDlg(){
+  $('#dlgBody').innerHTML = `<h2>New scorecard</h2><form id="scNew" class="fgrid" style="grid-template-columns:1fr">
+    <label class="f">Title<input class="in" name="title" required value="Lagos State family planning indicators by thematic area"></label>
+    <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"><legend class="f" style="font-size:12.5px;font-weight:600;margin-bottom:6px">Start from</legend>
+      <label class="row" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="kind" value="fp" checked><span><b>Family planning layout</b><br><span class="sub">5 thematic areas, 26 indicators with sources, periods 2019–2024. Values left blank to fill in.</span></span></label>
+      <label class="row" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="kind" value="ayp"><span><b>AYP scorecard indicators</b><br><span class="sub">The ${IND.length} indicators in this console, grouped by domain, with ${esc(D.period)} values (published values where set).</span></span></label>
+      <label class="row" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="kind" value="blank"><span><b>Blank</b><br><span class="sub">One row and one period to start.</span></span></label></fieldset>
+    <div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Create</button></div></form>`;
+  $('#dlg').showModal();
+  $('#scNew').onsubmit = e => { e.preventDefault(); const f = e.target, kind = f.kind.value;
+    f.title.value = f.title.value.trim() || 'Untitled scorecard';
+    const s = scMake(kind, kind === 'ayp' && f.title.value.startsWith('Lagos State family planning') ? D.title : f.title.value);
+    scPut(s); SC.mode = kind === 'ayp' ? 'view' : 'edit'; log('info', `Scorecard “${s.title}” created.`); $('#dlg').close(); render(); };
+}
+function scYearDlg(s){
+  const nums = s.years.map(Number).filter(isFinite), next = nums.length ? String(Math.max(...nums) + 1) : String(new Date().getFullYear());
+  $('#dlgBody').innerHTML = `<h2>Add period</h2><form id="scYear" class="fgrid" style="grid-template-columns:1fr"><label class="f">Period label (a year, quarter or month)<input class="in" name="y" required value="${esc(next)}"></label>
+    <div class="err" id="yerr" role="alert"></div><div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Add</button></div></form>`;
+  $('#dlg').showModal();
+  $('#scYear').onsubmit = e => { e.preventDefault(); const y = e.target.y.value.trim();
+    if (s.years.includes(y)){ $('#yerr').textContent = 'That period is already in the scorecard.'; return; }
+    s.years.push(y); scPut(s); $('#dlg').close(); render(); };
+}
+document.addEventListener('input', e => {
+  const t = e.target.closest('[data-sc]'); if (!t || t.tagName === 'SELECT') return;
+  const s = scCur(), r = s && s.rows.find(x => x.id === t.dataset.sc); if (!r) return;
+  const f = t.dataset.f;
+  if (f.startsWith('y:')){ const y = f.slice(2); if (t.value.trim()) r.v[y] = t.value.trim(); else delete r.v[y];
+    t.setAttribute('style', scCellStyle(scRate(s, r, scParse(t.value)))); }
+  else r[f] = t.value;
+  scPut(s); $('#scSum').innerHTML = scSummary(s);
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.matches('select[data-sc]')){ const s = scCur(), r = s.rows.find(x => x.id === t.dataset.sc); r[t.dataset.f] = t.value; scPut(s); render(); return; }
+  if (t.matches('[data-sc][data-f="area"]')) { render(); return; }
+  if (t.matches('[data-sa-pick]')){ SC.id = t.value; render(); return; }
+  if (t.matches('[data-scs]')){ const s = scCur(), k = t.dataset.scs;
+    if (k === 'title'){ s.title = t.value.trim() || s.title; }
+    else { const g = k === 'green' ? +t.value : s.bands.green, a = k === 'amber' ? +t.value : s.bands.amber;
+      if (!(g > a && a >= 0 && g <= 100)){ toast('Green must start above Amber, between 0 and 100.'); render(); return; }
+      s.bands = {green:g, amber:a}; }
+    scPut(s); render(); return; }
+  if (t.id === 'scFile' && t.files[0]){ const file = t.files[0], s = scCur();
+    file.text().then(text => { const n = scFromCsv(text, {...s}); confirmDlg(`Replace the ${s.rows.length} indicators in “${s.title}” with ${n.rows.length} indicators and ${n.years.length} periods from ${file.name}?`, () => {
+      scPut(n); log('info', `Scorecard “${n.title}” loaded from ${file.name}.`); render(); toast(`Loaded ${n.rows.length} indicators.`); }); })
+      .catch(err => toast(err.message)).finally(() => t.value = ''); }
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sa]'); if (!b) return;
+  const act = b.dataset.sa, s = scCur(), ix = s ? s.rows.findIndex(r => r.id === b.dataset.id) : -1;
+  if (act === 'new') return scNewDlg();
+  if (!s) return;
+  if (act === 'mode'){ SC.mode = b.dataset.m; render(); }
+  if (act === 'dup'){ const c = JSON.parse(JSON.stringify(s)); c.id = 'sc-' + uid(); c.title = s.title + ' (copy)'; scPut(c); render(); }
+  if (act === 'del') confirmDlg(`Delete the scorecard “${s.title}”?`, () => { store.set('scorecards', scAll().filter(x => x.id !== s.id)); SC.id = null; log('warn', `Scorecard “${s.title}” deleted.`); render(); });
+  if (act === 'year-add') scYearDlg(s);
+  if (act === 'year-del') confirmDlg(`Remove the period ${b.dataset.y} and its values?`, () => { s.years = s.years.filter(y => y !== b.dataset.y); s.rows.forEach(r => delete r.v[b.dataset.y]); scPut(s); render(); });
+  if (act === 'row-add'){ s.rows.push(scRow(s.rows.length ? s.rows.at(-1).area : 'Thematic area 1', '', '')); scPut(s); render();
+    const ins = document.querySelectorAll('[data-f="name"]'); ins[ins.length - 1]?.focus(); }
+  if (act === 'row-del') confirmDlg(`Remove “${s.rows[ix].name || 'this indicator'}”?`, () => { s.rows.splice(ix, 1); scPut(s); render(); });
+  if (act === 'row-up' || act === 'row-down'){ const j = act === 'row-up' ? ix - 1 : ix + 1; [s.rows[ix], s.rows[j]] = [s.rows[j], s.rows[ix]]; scPut(s); render(); }
+  if (act === 'csv') download(s.title.replace(/[^\w-]+/g, '_').slice(0, 60) + '.csv', '﻿' + scToCsv(s), 'text/csv');
+  if (act === 'print'){ SC.mode = 'view'; render(); setTimeout(() => print(), 50); }
+});
+
 /* ---------------- routing & events ---------------- */
 const page = () => { const h = location.hash.slice(1); return typeof PANES[h] === 'function' && (h !== 'users' || Auth.ROLES[session().role].users) ? h : 'overview'; };
 function render(){
@@ -634,7 +858,7 @@ document.addEventListener('click', async e => {
     ids.forEach(k => { const r = st.rows.find(x => x.id === k); if (!r || !r.ok) return;
       pub[k] = {num:r.num, den:r.den, source:r.srcName, at:Date.now()}; n++; });
     store.set('published', pub); log('info', `Published ${n} indicator values to the dashboard.`); render(); toast(`Published ${n} values. The dashboard now shows them.`); }
-  if (act === 'pub-clear') confirmDlg('Remove all published values? The dashboard goes back to the workbook and dummy figures.', () => { store.set('published', {}); log('warn', 'Unpublished all values.'); render(); });
+  if (act === 'pub-clear') confirmDlg('Remove all published values? The dashboard goes back to the workbook figures (No Data where blank).', () => { store.set('published', {}); log('warn', 'Unpublished all values.'); render(); });
   if (act === 'api-copy'){ try { await navigator.clipboard.writeText(JSON.stringify(feed(), null, 2)); toast('JSON copied.'); } catch (err) { toast('Copy was blocked: select the text and copy it instead.'); } }
   if (act === 'api-dl') download('ayp_scorecard.json', JSON.stringify(feed(), null, 2), 'application/json');
   if (act === 'log-clear') confirmDlg('Clear the activity log?', () => { store.set('log', []); render(); });
@@ -646,7 +870,7 @@ addEventListener('hashchange', () => session() && !session().mustChange ? render
 $('#apLogin').innerHTML = Appearance.button();
 const NEXT = (() => { const n = new URLSearchParams(location.search).get('next') || ''; return /^dashboard\.html(#[\w-]*)?$/.test(n) ? n : ''; })();
 function showLogin(){ $('#appView').hidden = true; $('#loginView').hidden = false; $('#loginForm').hidden = false; $('#pwForm').hidden = true; $('#lu').focus();
-  $('#nextMsg').hidden = !NEXT; }
+  $('#nextMsg').hidden = !NEXT; $('#storeMsg').hidden = Auth.persistent; }
 function showPwChange(s){ $('#appView').hidden = true; $('#loginView').hidden = false; $('#loginForm').hidden = true; $('#pwForm').hidden = false; $('#pwWho').textContent = `${s.name} · ${s.user}`; $('#pw1').focus(); }
 function enter(){
   const s = session(); if (!s) return showLogin();
