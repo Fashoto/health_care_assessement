@@ -10,14 +10,44 @@
     editor: {label:'Data manager', desc:'Admin console (sources, mapping, import, sync, publish) but not user accounts', console:true, users:false},
     viewer: {label:'Viewer',       desc:'Dashboard only', console:false, users:false},
   };
-  const read = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
-  const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  /* Storage: if the browser blocks site data (e.g. Chrome "Block sites from saving data", some
+     file:// setups), fall back to memory so sign-in still works for this tab. */
+  const MEM = {};
+  const store = (() => { try { const t = '__ayp_t'; localStorage.setItem(t, '1'); localStorage.removeItem(t); return localStorage; } catch (e) { return null; } })();
+  const sstore = (() => { try { const t = '__ayp_t'; sessionStorage.setItem(t, '1'); sessionStorage.removeItem(t); return sessionStorage; } catch (e) { return null; } })();
+  const sget = k => sstore ? sstore.getItem(k) : (MEM['s:' + k] ?? null);
+  const sset = (k, v) => sstore ? sstore.setItem(k, v) : (MEM['s:' + k] = v);
+  const sdel = k => sstore ? sstore.removeItem(k) : delete MEM['s:' + k];
+  const read = (k, d) => { try { const v = store ? store.getItem(k) : MEM[k]; return v == null ? d : JSON.parse(v); } catch (e) { return d; } };
+  const write = (k, v) => { const t = JSON.stringify(v); if (store) { try { store.setItem(k, t); return; } catch (e) {} } MEM[k] = t; };
+  /* SHA-256: Web Crypto where available; crypto.subtle is missing on plain-http pages
+     (anything other than https, localhost or file), so use a small built-in version there. */
+  function sha256js(t){
+    const K = [], H = [], isP = n => { for (let f = 2; f * f <= n; f++) if (n % f === 0) return false; return true; };
+    for (let n = 2, c = 0; c < 64; n++) if (isP(n)){ if (c < 8) H[c] = (Math.pow(n, 1/2) % 1) * 2**32 | 0; K[c++] = (Math.pow(n, 1/3) % 1) * 2**32 | 0; }
+    const b = [...new TextEncoder().encode(t)], L = b.length * 8; b.push(0x80); while (b.length % 64 !== 56) b.push(0);
+    for (let i = 7; i >= 0; i--) b.push(i > 3 ? 0 : (L >>> (i * 8)) & 255);
+    const r = (x, n) => (x >>> n) | (x << (32 - n)), w = new Array(64);
+    for (let o = 0; o < b.length; o += 64){
+      for (let i = 0; i < 16; i++) w[i] = (b[o+4*i] << 24) | (b[o+4*i+1] << 16) | (b[o+4*i+2] << 8) | b[o+4*i+3];
+      for (let i = 16; i < 64; i++){ const s0 = r(w[i-15], 7) ^ r(w[i-15], 18) ^ (w[i-15] >>> 3), s1 = r(w[i-2], 17) ^ r(w[i-2], 19) ^ (w[i-2] >>> 10); w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0; }
+      let [a, bb, c, d, e, f, g, h] = H;
+      for (let i = 0; i < 64; i++){
+        const t1 = (h + (r(e, 6) ^ r(e, 11) ^ r(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0, t2 = ((r(a, 2) ^ r(a, 13) ^ r(a, 22)) + ((a & bb) ^ (a & c) ^ (bb & c))) | 0;
+        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = bb; bb = a; a = (t1 + t2) | 0;
+      }
+      [a, bb, c, d, e, f, g, h].forEach((x, i) => H[i] = (H[i] + x) | 0);
+    }
+    return H.map(x => (x >>> 0).toString(16).padStart(8, '0')).join('');
+  }
   async function sha256(t){
-    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
-    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+    if (window.crypto && crypto.subtle){
+      try { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) {}
+    }
+    return sha256js(t);
   }
   const hashOf = (u, p, salt) => sha256(salt ? `${salt}|${u}:${p}` : `${u}:${p}`);
-  const newSalt = () => [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+  const newSalt = () => [...(window.crypto && crypto.getRandomValues ? crypto.getRandomValues(new Uint8Array(12)) : Array.from({length:12}, () => Math.random() * 256 | 0))].map(x => x.toString(16).padStart(2, '0')).join('');
   const norm = u => String(u || '').trim().toLowerCase();
 
   function users(){
@@ -30,20 +60,20 @@
   const activeAdmins = l => l.filter(x => x.role === 'admin' && x.active).length;
 
   function session(){
-    try { const s = JSON.parse(sessionStorage.getItem(SKEY)); if (!s || s.exp < Date.now()) return null;
+    try { const s = JSON.parse(sget(SKEY)); if (!s || s.exp < Date.now()) return null;
       const u = find(s.user); if (!u || !u.active) return null;   /* removed or disabled since sign-in */
       return {...s, role:u.role, name:u.name, mustChange:!!u.mustChange}; } catch (e) { return null; }
   }
   async function signIn(u, p){
-    if (!window.crypto || !crypto.subtle) throw new Error('This browser cannot check the password here. Open the page over https or localhost.');
     const a = find(u);
-    if (!a || a.hash !== await hashOf(a.user, p, a.salt)) throw new Error('Wrong username or password.');
+    if (!a) throw new Error(`No account “${norm(u)}” in this browser. Accounts are saved per browser (Chrome, Safari and Edge each keep their own): sign in with the built-in admin and create it here.`);
+    if (a.hash !== await hashOf(a.user, p, a.salt)) throw new Error('Wrong password. If Chrome filled it in, clear the field and type it.');
     if (!a.active) throw new Error('This account is disabled. Ask the admin team to enable it.');
     const l = users(); l.find(x => x.user === a.user).last = Date.now(); save(l);
-    sessionStorage.setItem(SKEY, JSON.stringify({user:a.user, exp:Date.now() + HOURS * 3600e3}));
+    sset(SKEY, JSON.stringify({user:a.user, exp:Date.now() + HOURS * 3600e3}));
     return session();
   }
-  const signOut = () => sessionStorage.removeItem(SKEY);
+  const signOut = () => sdel(SKEY);
 
   async function create({user, name, role, password, mustChange}, by){
     const u = norm(user);
@@ -73,6 +103,6 @@
   }
   function checkPw(p){ if (String(p || '').length < 8) throw new Error('Password: at least 8 characters.'); }
 
-  window.Auth = {ROLES, users, find, session, signIn, signOut, create, update, setPassword, remove,
+  window.Auth = {ROLES, persistent:!!store, users, find, session, signIn, signOut, create, update, setPassword, remove,
     get requireLogin(){ return read(GKEY, false) === true; }, set requireLogin(v){ write(GKEY, !!v); }};
 })();

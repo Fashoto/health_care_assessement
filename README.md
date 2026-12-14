@@ -15,7 +15,7 @@ python3 scripts/build_data.py "<YAH SCORECARD INDICATORS.xlsx>" "<lga_15042026.s
 ```
 
 Needs `openpyxl` and `geopandas`. State values come from sheets `DOM 1`–`DOM 6`, recalculated as numerator ÷ denominator × 100.
-**Dummy data:** indicators the workbook leaves blank, and every LGA-level split except HPV doses, are simulated. They are tagged "Dummy" on the page and come from `DUMMY_STATE` and `add_dummy()` in the build script.
+**No Data:** indicators the workbook leaves blank, and every LGA-level split except HPV doses, have no real figures. They are recorded as 0 with status "No data", tagged "No Data" on the page, and set by `DUMMY_STATE` and `add_dummy()` in the build script.
 
 ## Admin console (`admin.html`)
 
@@ -26,7 +26,10 @@ Linked from the dashboard sidebar ("Admin console"). Built-in admin sign-in: `us
 - **Import Excel / CSV**: upload a file using the template (`indicator_id, numerator, denominator`), preview it, then load it.
 - **Sync & publish**: pull every mapped indicator, review the values, and publish them. The dashboard then shows published values in place of the build figures.
 - **Users** (admins only): create accounts for the team with a role: **Admin** (everything, including users), **Data manager** (the console without users) or **Viewer** (dashboard only). New accounts get a temporary password and must set their own at first sign-in. Admins can edit, reset passwords, disable or remove accounts; the last active admin cannot be removed. **Require sign-in to view the dashboard** makes the dashboard ask for an account. Accounts and sessions live in `auth.js`.
+- **Scorecard builder**: compute a colour-coded scorecard by thematic area and period (for example the Lagos family planning indicators). Start from the family planning layout (5 thematic areas, 26 indicators, 2019–2024), from the AYP indicators in the console, or blank. Enter a value (`98.5`) or a fraction (`12/40`) per cell; each percent is rated against the score matrix (Green 61–100%, Amber 35–60%, Red below 35%, grey for no information; thresholds editable, with a per-indicator "lower is better" option). Counts are shown but not rated. Scores per period and per thematic area average Green = 100, Amber = 50, Red = 0. Export or import CSV, and print to PDF. Saved in the browser.
 - **Data API**: the scorecard as JSON, to copy or download. Also an activity log and settings (DHIS2 period, org unit UID, request timeout).
+
+**Signing in on another browser:** accounts are stored per browser, so an account created in Safari does not exist in Chrome. Sign in with the built-in admin and create it again there. Sign-in also works on plain-http addresses (a built-in SHA-256 is used when Web Crypto is unavailable) and when the browser blocks site data (the session then lasts until the tab closes).
 
 **Before real use:** sign-in is checked in the browser against a salted SHA-256 hash, accounts exist only in the browser where they were created, and everything (including source credentials) is stored in that browser's localStorage. Many platforms block direct browser calls (CORS). Production needs server-side authentication, secret storage, and a small backend connector that runs the sync and serves `/api/v1/scorecard`.
 
@@ -38,5 +41,5 @@ The palette button in each page header opens **Theme** (Bright, Warm Paper, Cool
 
 - **Expand and view details**: every chart section (headlines, scorecard by domain, LGA map, indicator cards, tables) has an expand button that opens it full screen (Esc to close). Each clickable card has a **View details** link, and the sections have a **View details** button that opens the breakdown window.
 
-- **State / LGA filter** (every page header): choosing an LGA switches all pages to that LGA's values (dummy LGA splits; HPV doses are real). Indicators with no LGA split keep the Lagos value and are tagged "State value". Only Lagos is loaded; other states appear as "not loaded".
+- **State / LGA filter** (every page header): choosing an LGA switches all pages to that LGA's values (LGA splits are No Data, shown as 0; HPV doses are real). Indicators with no LGA split keep the Lagos value and are tagged "State value". Only Lagos is loaded; other states appear as "not loaded".
 - **Breakdown window**: click a headline card or an indicator card. **Summary** shows tiles (by LGA or by domain), **Granular** shows the table, **Explain** describes the measure, **CSV** downloads the granular table, **PDF** prints the window. **AI summary** is shown as "not set up": it needs a server-side AI key.
