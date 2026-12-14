@@ -7,10 +7,11 @@
 <meta name="claude:search" content="Admin console for a health scorecard dashboard. Sign in, register data sources such as DHIS2, KoboToolbox, ODK Central, Excel or CSV uploads, Google Sheets and REST APIs, map each indicator's numerator and denominator to a source, test connections, run a sync and publish values to the dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css">
-<script src="appearance.js"></script>
-<script src="auth.js"></script>
-<script src="scorecard.js"></script>
+<link rel="stylesheet" href="styles.css?v=20261214d">
+<script src="appearance.js?v=20261214d"></script>
+<script src="accounts.js?v=20261214d"></script>
+<script src="auth.js?v=20261214d"></script>
+<script src="scorecard.js?v=20261214d"></script>
 <style>
 [hidden]{display:none!important}
 .login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
@@ -60,7 +61,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
   <form id="loginForm" autocomplete="on">
     <div style="display:flex;align-items:center;gap:12px"><div class="hicon" style="width:44px;height:44px;border-radius:13px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
     <div style="flex:1"><h1 style="font-size:22px">Admin console</h1><div class="sub">Lagos AYP Health Scorecard</div></div><span id="apLogin"></span></div>
-    <div class="notice" id="nextMsg" hidden style="font-size:13px">Sign in to view the dashboard.</div>
+    <div class="notice" id="nextMsg" hidden style="font-size:13px">The dashboard is for signed-in users. Sign in to view it.</div>
     <div class="notice" id="storeMsg" hidden style="font-size:13px">This browser is blocking site data, so accounts and changes last only until this tab is closed. In Chrome: Settings → Privacy and security → Site settings → On-device site data → allow sites to save data.</div>
     <label class="f">Username<input class="in" id="lu" name="username" autocomplete="username" required></label>
     <label class="f">Password<input class="in" id="lp" name="password" type="password" autocomplete="current-password" required></label>
@@ -103,7 +104,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <div id="toast" class="toast" hidden role="status"></div>
 
-<script src="data.js"></script>
+<script src="data.js?v=20261214d"></script>
 <script>
 {
 /* ---------------- auth (client-side, proof of concept) ---------------- */
@@ -419,9 +420,14 @@ const PANES = {
     const roleChip = r => `<span class="badge ${r === 'admin' ? 'b-new' : r === 'editor' ? 'b-ok' : ''}">${Auth.ROLES[r].label}</span>`;
     const stat = u => !u.active ? '<span class="badge b-bad">Disabled</span>' : u.mustChange ? '<span class="badge b-warn">Must set password</span>' : '<span class="badge b-ok">Active</span>';
     return `${head('Users', 'Create sign-in accounts for the team and choose what each person can do')}
-    <div class="notice poc"><b>Proof of concept</b> · accounts are saved in this browser only (localStorage), so an account created here works only on this computer and browser. Production needs server-side accounts.</div>
+    <div class="notice poc"><b>Proof of concept</b> · accounts are checked in the browser. To make accounts work on every browser and computer, publish them (below): the site then carries a list of usernames, roles and salted password hashes. The repository is public, so use strong passwords; production needs server-side accounts.</div>
+    ${(() => { const un = Auth.unpublished(), pv = Auth.published.version;
+      return `<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div class="sh" style="align-items:center"><div><h2 style="margin:0">Publish accounts to every browser</h2>
+        <div class="sub">${pv ? `The site carries ${Auth.published.users.length} account${Auth.published.users.length === 1 ? '' : 's'}, published ${fmtT(pv)}.` : 'No accounts published yet: accounts made here work only in this browser.'} ${un.length ? `<b style="color:var(--fair-i)">${un.length} account${un.length > 1 ? 's' : ''} here ${un.length > 1 ? 'are' : 'is'} not published or changed since: ${un.map(u => esc(u.user)).join(', ')}.</b>` : pv ? 'Everything here is published.' : ''}</div></div>
+        <button class="btn pri" data-act="acc-dl">Download accounts.js</button></div>
+        <div class="sub">Steps: 1) download the file; 2) replace <span class="mono">accounts.js</span> in the repository with it (GitHub › the repository › accounts.js › edit, or ask the developer); 3) once the site updates, every browser can sign in with these accounts. Password changes people make later stay in their own browser until accounts are published again.</div></div>`; })()}
     <div class="grid g-kpi">${Object.entries(Auth.ROLES).map(([k, r]) => kpi(r.label, l.filter(u => u.role === k).length, r.desc, k === 'admin' ? '#3B8FD4' : k === 'editor' ? '#2E9E78' : '#8A94A6')).join('')}</div>
-    <div class="panel row" style="justify-content:space-between"><label class="row" style="gap:10px;cursor:pointer;font-size:14px"><input type="checkbox" id="reqLogin" ${Auth.requireLogin ? 'checked' : ''} style="width:20px;height:20px">
+    <div class="notice" style="font-size:13px"><b>The dashboard is not public.</b> Anyone opening it must sign in with an account from this list; every role (Admin, Data manager, Viewer) can view it. Give people who only need to read the dashboard a Viewer account.</div>
       <span><b>Require sign-in to view the dashboard</b><br><span class="sub">When on, anyone opening the dashboard must sign in with an account from this list (any role).</span></span></label></div>
     <div class="row"><button class="btn pri" data-act="user-new">+ Create user</button><span class="sub">${l.length} account${l.length > 1 ? 's' : ''} · ${l.filter(u => u.active).length} active</span></div>
     <div class="tblwrap"><table><thead><tr><th>User</th><th>Role</th><th>Status</th><th>Created</th><th>Last sign-in</th><th>Actions</th></tr></thead><tbody>
@@ -585,7 +591,7 @@ function download(name, text, type){
 
 /* ---------------- scorecard builder ---------------- */
 /* Scorecards built on the YAH scorecard indicators only (data.js › scorecard, from YAH SCORECARD INDICATORS.xlsx):
-   the 28 indicators and their domain areas are fixed; sources, values and periods are edited here.
+   the 28 indicators and their domains are fixed; sources, values and periods are edited here.
    A cell takes a value (98.5 or 98.5%) or a fraction (12/40 becomes 30.0). Saved in this browser (ayp.scorecards). */
 const {parse:scParse, rate:scRate, cellStyle:scCellStyle, legend:scLegend, summary:scSummary, view:scView} = Scorecard;
 const SC = {id:null, mode:'view'};
@@ -599,9 +605,11 @@ function scMake(title){
   return {...w, id:'sc-' + uid(), title, wb:true, builtIn:false, created:Date.now()};
 }
 const scCsvCell = v => /[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');
-const SC_FIXED = ['s/n', 'domain_area', 'indicator', 'source'];
+const SC_FIXED = ['s/n', 'domain', 'domain_area', 'thematic_area', 'indicator', 'source'];
 function scToCsv(s){
-  return [['S/N', 'domain_area', 'indicator', 'source', ...s.years], ...s.rows.map((r, ix) => [ix + 1, r.area, r.name, r.source, ...s.years.map(y => r.v[y] ?? '')])].map(r => r.map(scCsvCell).join(',')).join('\n');
+  const pct = (r, y) => { const v = scParse(r.v[y]); return v == null ? '' : +v.toFixed(2); };
+  return [['S/N', 'domain', 'indicator', 'source', ...s.years.flatMap(y => [`${y} numerator`, `${y} denominator`, `${y} percent`])],
+    ...s.rows.map((r, ix) => [ix + 1, r.area, r.name, r.source, ...s.years.flatMap(y => { const {n, d} = scND(r.v[y]); return [n, d, pct(r, y)]; })])].map(r => r.map(scCsvCell).join(',')).join('\n');
 }
 /* Values and sources from a CSV in the export layout. Rows are matched to the YAH indicators by S/N, or by indicator name. */
 function scFromCsv(text, s){
@@ -609,7 +617,12 @@ function scFromCsv(text, s){
   const h = t[0].map(x => String(x).trim()), hl = h.map(x => x.toLowerCase()), ci = k => hl.indexOf(k);
   const isn = ci('s/n'), ii = ci('indicator'), is = ci('source');
   if (isn < 0 && ii < 0) throw new Error('Columns S/N or indicator are required (export a CSV to see the layout).');
-  const years = h.filter((x, ix) => x && !SC_FIXED.includes(hl[ix]));
+  /* Periods come as "<period> numerator" + "<period> denominator" columns ("<period> percent" is ignored: it is recalculated).
+     Older files with one column per period (a value or numerator/denominator) are still read. */
+  const cols = {}; h.forEach((x, ix) => { if (!x || SC_FIXED.includes(hl[ix])) return;
+    const m = x.match(/^(.*\S)\s+(numerator|denominator|percent)$/i), y = m ? m[1] : x, part = m ? m[2].toLowerCase() : 'value';
+    (cols[y] = cols[y] || {})[part] = ix; });
+  const years = Object.keys(cols);
   const norm = x => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const n = JSON.parse(JSON.stringify(s)), bad = [];
   n.years = years; n.rows.forEach(r => r.v = {});
@@ -618,22 +631,36 @@ function scFromCsv(text, s){
     const r = sn >= 1 && sn <= n.rows.length ? n.rows[sn - 1] : ii >= 0 ? n.rows.find(x => norm(x.name) === norm(row[ii])) : null;
     if (!r){ if (row.some(x => String(x).trim())) bad.push(`row ${k + 2}`); return; }
     if (is >= 0 && String(row[is] ?? '').trim()) r.source = String(row[is]).trim();
-    years.forEach(y => { const x = String(row[h.indexOf(y)] ?? '').trim(); if (x) r.v[y] = x; });
+    years.forEach(y => { const c = cols[y], cell = ix => ix == null ? '' : String(row[ix] ?? '').trim().replace(/,/g, '');
+      if (c.numerator != null || c.denominator != null){ const nn = cell(c.numerator), dd = cell(c.denominator); if (nn !== '' || dd !== '') r.v[y] = `${nn}/${dd}`; }
+      else { const x = cell(c.value); if (x) r.v[y] = x; } });
   });
   return {n, bad};
 }
+/* A period's value is stored as "numerator/denominator"; the percentage is computed from it. */
+const scND = raw => { const t = String(raw ?? '').trim(); if (!t.includes('/')) return {n:'', d:'', legacy:t};
+  const [n, d] = t.split('/'); return {n:n.trim(), d:d.trim(), legacy:''}; };
+const scNum = x => { const t = String(x ?? '').trim().replace(/,/g, ''); return t === '' ? null : isFinite(+t) ? +t : NaN; };
+function scPctHtml(s, r, raw){
+  const {n, d, legacy} = scND(raw), N = scNum(n), Dn = scNum(d), v = scParse(raw), k = scRate(s, r, v);
+  const msg = legacy ? `entered as ${esc(legacy)}%` : Number.isNaN(N) || Number.isNaN(Dn) ? 'numbers only' : N != null && Dn === 0 ? 'denominator is 0' : N == null && Dn == null ? 'no information' : N == null || Dn == null ? 'needs both' : '';
+  return `<span class="sc-pct" style="${scCellStyle(k)}">${v == null ? '—' : v.toFixed(1) + '%'}</span>${msg ? `<span class="sm sc-msg">${msg}</span>` : ''}`;
+}
 function scEdit(s){
-  return `<div class="tblwrap"><table class="sc-tbl sc-ed"><thead><tr><th class="c">S/N</th><th>Domain area</th><th style="min-width:260px">Indicator</th><th style="min-width:200px">Source</th>
-    ${s.years.map(y => `<th class="c" style="min-width:92px">${esc(y)} <button class="btn sm" style="min-height:24px;padding:0 6px" data-sa="year-del" data-y="${esc(y)}" aria-label="Remove period ${esc(y)}">×</button></th>`).join('')}</tr></thead><tbody>
+  return `<div class="tblwrap"><table class="sc-tbl sc-ed"><thead><tr><th class="c">S/N</th><th>Domain</th><th style="min-width:240px">Indicator</th><th style="min-width:180px">Source</th>
+    ${s.years.map(y => `<th class="c" style="min-width:150px">${esc(y)} <button class="btn sm" style="min-height:24px;padding:0 6px" data-sa="year-del" data-y="${esc(y)}" aria-label="Remove period ${esc(y)}">×</button><div style="font-weight:500">numerator · denominator → %</div></th>`).join('')}</tr></thead><tbody>
   ${s.rows.map((r, ix) => `<tr><td class="c">${ix + 1}</td><td class="sm" style="font-weight:600;color:var(--ink2)">${esc(r.area)}</td>
-    <td>${esc(r.name)}<div class="sm">${r.type === 'ctx' ? 'context · not rated' : r.dir === 'lower' ? 'lower is better' : 'higher is better'}${r.numLabel ? ` · ${esc(r.numLabel)} ÷ ${esc(r.denLabel || '—')}` : ''}</div></td>
+    <td>${esc(r.name)}<div class="sm">${r.type === 'ctx' ? 'context · not rated' : r.dir === 'lower' ? 'lower is better' : 'higher is better'}</div>${r.numLabel ? `<div class="sm"><b>Numerator:</b> ${esc(r.numLabel)}<br><b>Denominator:</b> ${esc(r.denLabel || '—')}</div>` : ''}</td>
     <td><input class="in" data-sc="${r.id}" data-f="source" value="${esc(r.source)}" aria-label="Source, row ${ix + 1}"></td>
-    ${s.years.map(y => { const k = scRate(s, r, scParse(r.v[y])); return `<td><input class="in sc-in" data-sc="${r.id}" data-f="y:${esc(y)}" value="${esc(r.v[y] ?? '')}" style="${scCellStyle(k)}" placeholder="—" aria-label="${esc(r.name)}, ${esc(y)}"></td>`; }).join('')}</tr>`).join('')}
+    ${s.years.map(y => { const {n, d} = scND(r.v[y]); return `<td><div class="sc-nd">
+      <label><span>Num</span><input class="in sc-in" inputmode="decimal" data-sc="${r.id}" data-f="n:${esc(y)}" value="${esc(n)}" placeholder="—" aria-label="${esc(r.name)}, ${esc(y)}, numerator"></label>
+      <label><span>Den</span><input class="in sc-in" inputmode="decimal" data-sc="${r.id}" data-f="d:${esc(y)}" value="${esc(d)}" placeholder="—" aria-label="${esc(r.name)}, ${esc(y)}, denominator"></label>
+      <div class="sc-out" id="out-${r.id}-${esc(y)}" aria-live="polite">${scPctHtml(s, r, r.v[y])}</div></div></td>`; }).join('')}</tr>`).join('')}
   </tbody></table></div>
-  <div class="sub">Indicators and domain areas follow ${esc(D.scorecard.file)}. Type a value (98.5) or a fraction (numerator/denominator, e.g. 12/40); the cell is rated as you type.</div>`;
+  <div class="sub">Indicators and domains follow ${esc(D.scorecard.file)}. Enter the numerator and denominator for each period; the percentage (numerator ÷ denominator × 100) and its colour are worked out as you type. Leave both blank for no information.</div>`;
 }
 PANES.scorecard = function(){
-  const top = head('Scorecard builder', 'YAH scorecard indicators by domain area and period; each value is rated Green, Amber or Red against the score matrix');
+  const top = head('Scorecard builder', 'YAH scorecard indicators by domain and period; each value is rated Green, Amber or Red against the score matrix');
   if (!D.scorecard) return `${top}<div class="notice">The YAH scorecard indicators are not in this build (data.js has no scorecard). Rebuild with the YAH SCORECARD INDICATORS workbook.</div>`;
   const l = scAll(), s = scCur(), legacy = scStored().length - l.length;
   const old = legacy ? `<div class="notice sc-noprint" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span>${legacy} older scorecard${legacy > 1 ? 's' : ''} not based on the YAH scorecard indicators ${legacy > 1 ? 'are' : 'is'} hidden.</span><button class="btn sm danger" data-sa="legacy-del">Remove ${legacy > 1 ? 'them' : 'it'}</button></div>` : '';
@@ -655,12 +682,12 @@ PANES.scorecard = function(){
   <section class="sc-print"><h2 class="sc-title">${esc(s.title)}</h2>${scLegend(s)}
   ${SC.mode === 'edit' ? scEdit(s) : scView(s)}
   <h2 style="margin-top:18px">Computed scores</h2><div id="scSum">${scSummary(s)}</div></section>
-  <div class="sub sc-noprint">${s.rows.length} YAH indicators · ${Scorecard.areas(s).length} domain areas · ${s.years.length} period${s.years.length === 1 ? '' : 's'} · saved in this browser ${fmtT(s.updated)}. CSV columns: S/N, domain_area, indicator, source, then one column per period; rows are matched by S/N.</div>`;
+  <div class="sub sc-noprint">${s.rows.length} YAH indicators · ${Scorecard.areas(s).length} domains · ${s.years.length} period${s.years.length === 1 ? '' : 's'} · saved in this browser ${fmtT(s.updated)}. CSV columns: S/N, domain, indicator, source, then numerator, denominator and percent for each period (percent is recalculated on import); rows are matched by S/N.</div>`;
 };
 function scNewDlg(){
   $('#dlgBody').innerHTML = `<h2>New scorecard</h2><form id="scNew" class="fgrid" style="grid-template-columns:1fr">
     <label class="f">Title<input class="in" name="title" required value="${esc(D.scorecard.title)}"></label>
-    <p class="sub" style="margin:0">Uses the ${D.scorecard.rows.length} YAH scorecard indicators from ${esc(D.scorecard.file)} in ${Scorecard.areas(Scorecard.fromData(D, IND)).length} domain areas, starting with the dashboard's ${esc(D.period)} values (published values where set). Add earlier years with “+ Add period”.</p>
+    <p class="sub" style="margin:0">Uses the ${D.scorecard.rows.length} YAH scorecard indicators from ${esc(D.scorecard.file)} in ${Scorecard.areas(Scorecard.fromData(D, IND)).length} domains, starting with the dashboard's ${esc(D.period)} values (published values where set). Add earlier years with “+ Add period”.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Create</button></div></form>`;
   $('#dlg').showModal();
   $('#scNew').onsubmit = e => { e.preventDefault(); const s = scMake(e.target.title.value.trim() || D.scorecard.title);
@@ -679,8 +706,10 @@ document.addEventListener('input', e => {
   const t = e.target.closest('[data-sc]'); if (!t) return;
   const s = scCur(), r = s && s.rows.find(x => x.id === t.dataset.sc); if (!r) return;
   const f = t.dataset.f;
-  if (f.startsWith('y:')){ const y = f.slice(2); if (t.value.trim()) r.v[y] = t.value.trim(); else delete r.v[y];
-    t.setAttribute('style', scCellStyle(scRate(s, r, scParse(t.value)))); }
+  if (f.startsWith('n:') || f.startsWith('d:')){ const y = f.slice(2), cur = scND(r.v[y]);
+    const n = f[0] === 'n' ? t.value.trim() : cur.n, d = f[0] === 'd' ? t.value.trim() : cur.d;
+    if (n === '' && d === '') delete r.v[y]; else r.v[y] = `${n}/${d}`;
+    const out = document.getElementById(`out-${r.id}-${y}`); if (out) out.innerHTML = scPctHtml(s, r, r.v[y]); }
   else if (f === 'source') r.source = t.value;
   scPut(s); $('#scSum').innerHTML = scSummary(s);
 });
@@ -732,7 +761,6 @@ function render(){
   if (p === 'settings') $('#setForm').onsubmit = e => { e.preventDefault(); const f = e.target;
     store.set('settings', {period:f.period.value.trim(), ou:f.ou.value.trim(), timeout:Math.min(120, Math.max(3, +f.timeout.value || 15))});
     log('info', 'Settings saved.'); toast('Settings saved.'); };
-  if (p === 'users') $('#reqLogin').onchange = e => { Auth.requireLogin = e.target.checked; log('info', `${session().user} turned dashboard sign-in ${e.target.checked ? 'on' : 'off'}.`); toast(e.target.checked ? 'The dashboard now asks for sign-in.' : 'The dashboard is open without sign-in.'); };
   if (p === 'sync' && $('#selAll')) $('#selAll').onchange = e => document.querySelectorAll('[data-pub]').forEach(c => c.checked = e.target.checked);
 }
 document.addEventListener('change', e => {
@@ -747,6 +775,7 @@ document.addEventListener('click', async e => {
   if (e.target.closest('[data-close]')){ $('#dlg').close(); return; }
   const b = e.target.closest('[data-act]'); if (!b) return;
   const act = b.dataset.act, id = b.dataset.id;
+  if (act === 'acc-dl'){ const f = Auth.exportFile(); download('accounts.js', f.text, 'text/javascript'); log('info', `${session().user} downloaded accounts.js (${f.count} accounts) to publish.`); toast(`accounts.js downloaded with ${f.count} accounts. Replace accounts.js in the repository with it.`); }
   if (act === 'user-new') userDialog();
   if (act === 'user-edit') userDialog(id);
   if (act === 'user-pw') pwDialog(id);
@@ -776,7 +805,7 @@ document.addEventListener('click', async e => {
   if (act === 'api-dl') download('ayp_scorecard.json', JSON.stringify(feed(), null, 2), 'application/json');
   if (act === 'log-clear') confirmDlg('Clear the activity log?', () => { store.set('log', []); render(); });
   if (act === 'reset') confirmDlg('Reset all admin data in this browser? Sources, credentials, mappings, uploads, published values and the log are deleted.', () => {
-    Object.keys(localStorage).filter(k => k.startsWith('ayp.') && !['ayp.users', 'ayp.requireLogin', 'ayp.ui'].includes(k)).forEach(k => localStorage.removeItem(k)); seed(); render(); toast('Admin data reset.'); });
+    Object.keys(localStorage).filter(k => k.startsWith('ayp.') && !['ayp.users', 'ayp.ui'].includes(k)).forEach(k => localStorage.removeItem(k)); seed(); render(); toast('Admin data reset.'); });
 });
 addEventListener('hashchange', () => session() && !session().mustChange ? render() : enter());
 
