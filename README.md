@@ -6,12 +6,13 @@ This dashboard tracks how well Lagos State is meeting the health needs of adoles
 Open `index.html` (cover page) in a browser; the dashboard is `dashboard.html` and the admin console is `admin.html`. All load `data.js` from the same folder.
 
 - **Summary**: status counts, the six domains at a glance, an LGA map with a selectable indicator, and the full indicator table.
+- **Scorecard** (admins only): the thematic-area scorecard in the printed Lagos format (S/N · thematic area · indicator · source · value in percent, coloured Green 61–100%, Amber 35–60%, Red below 35%, grey for no information), with computed scores by period and thematic area. Its 28 indicators come from `YAH SCORECARD INDICATORS.xlsx` (third build argument; mapping to dashboard indicators in `SC_MATCH` in the build script); values are the dashboard's current figures, including published ones. A scorecard made in the admin Scorecard builder with **Show on the dashboard** ticked replaces it. Shown only when signed in as an Admin; this hides the page but is not access control, since the figures are also in `data.js`.
 - **Domain 1–6**: one page per scorecard domain, with indicator cards (value, status, band thresholds), an LGA map limited to that domain's indicators, and the detail table.
 
 To rebuild `data.js` from the workbook and the LGA boundaries (Lagos State only):
 
 ```
-python3 scripts/build_data.py "<YAH SCORECARD INDICATORS.xlsx>" "<lga_15042026.sqlite>"
+python3 scripts/build_data.py "<YAH SCORECARD INDICATORS (1) (1).xlsx>" "<lga_15042026.sqlite>" "<YAH SCORECARD INDICATORS.xlsx>"
 ```
 
 Needs `openpyxl` and `geopandas`. State values come from sheets `DOM 1`–`DOM 6`, recalculated as numerator ÷ denominator × 100.
@@ -26,7 +27,7 @@ Linked from the dashboard sidebar ("Admin console"). Built-in admin sign-in: `us
 - **Import Excel / CSV**: upload a file using the template (`indicator_id, numerator, denominator`), preview it, then load it.
 - **Sync & publish**: pull every mapped indicator, review the values, and publish them. The dashboard then shows published values in place of the build figures.
 - **Users** (admins only): create accounts for the team with a role: **Admin** (everything, including users), **Data manager** (the console without users) or **Viewer** (dashboard only). New accounts get a temporary password and must set their own at first sign-in. Admins can edit, reset passwords, disable or remove accounts; the last active admin cannot be removed. **Require sign-in to view the dashboard** makes the dashboard ask for an account. Accounts and sessions live in `auth.js`.
-- **Scorecard builder**: compute a colour-coded scorecard by thematic area and period (for example the Lagos family planning indicators). Start from the family planning layout (5 thematic areas, 26 indicators, 2019–2024), from the AYP indicators in the console, or blank. Enter a value (`98.5`) or a fraction (`12/40`) per cell; each percent is rated against the score matrix (Green 61–100%, Amber 35–60%, Red below 35%, grey for no information; thresholds editable, with a per-indicator "lower is better" option). Counts are shown but not rated. Scores per period and per thematic area average Green = 100, Amber = 50, Red = 0. Export or import CSV, and print to PDF. Saved in the browser.
+- **Scorecard builder**: compute a colour-coded scorecard (rendering shared with the dashboard in `scorecard.js`) by thematic area and period (for example the Lagos family planning indicators). Start from the family planning layout (5 thematic areas, 26 indicators, 2019–2024), from the AYP indicators in the console, or blank. Enter a value (`98.5`) or a fraction (`12/40`) per cell; each percent is rated against the score matrix (Green 61–100%, Amber 35–60%, Red below 35%, grey for no information; thresholds editable, with a per-indicator "lower is better" option). Counts are shown but not rated. Scores per period and per thematic area average Green = 100, Amber = 50, Red = 0. Export or import CSV, and print to PDF. Saved in the browser.
 - **Data API**: the scorecard as JSON, to copy or download. Also an activity log and settings (DHIS2 period, org unit UID, request timeout).
 
 **Signing in on another browser:** accounts are stored per browser, so an account created in Safari does not exist in Chrome. Sign in with the built-in admin and create it again there. Sign-in also works on plain-http addresses (a built-in SHA-256 is used when Web Crypto is unavailable) and when the browser blocks site data (the session then lasts until the tab closes).

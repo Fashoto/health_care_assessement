@@ -299,3 +299,13 @@ section.xp .tblwrap{max-height:none}
 body.has-xp{overflow:hidden}
 @media (max-width:899px){section.xp{padding:14px 12px 24px}section.xp>.sh{top:-14px}.xtools{margin-left:0}}
 @media print{.xtools,.cx{display:none}}
+
+/* thematic-area scorecard (scorecard.js), admin builder and dashboard page */
+.sc-tbl{min-width:900px}.sc-tbl td{vertical-align:middle}
+.sc-tbl .sc-area{font-weight:800;text-transform:uppercase;font-size:12.5px;letter-spacing:.03em;background:var(--soft);text-align:center;max-width:160px}
+.sc-tbl .sc-cell{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;border:2px solid var(--surface);min-width:76px}
+.sc-ed td{padding:6px}.sc-ed .in{min-width:120px}.sc-ed .sc-in{min-width:80px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.sc-legend{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:13px;margin:6px 0 12px}.sc-legend>span{display:inline-flex;align-items:center;gap:6px}
+.sc-sw{display:inline-block;padding:3px 10px;border-radius:6px;font-weight:700;font-size:12px;border:1px solid var(--line)}
+.sc-title{margin:0 0 4px}
+@media print{nav,.sc-noprint,header.top .hr,.toast,.notice.poc{display:none!important}.shell{display:block}.sc-print .tblwrap{overflow:visible;max-height:none;border:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
