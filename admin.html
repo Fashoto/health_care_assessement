@@ -584,181 +584,135 @@ function download(name, text, type){
 }
 
 /* ---------------- scorecard builder ---------------- */
-/* Build a colour-coded scorecard (thematic areas × indicators × periods) and compute its ratings.
+/* Scorecards built on the YAH scorecard indicators only (data.js › scorecard, from YAH SCORECARD INDICATORS.xlsx):
+   the 28 indicators and their domain areas are fixed; sources, values and periods are edited here.
    A cell takes a value (98.5 or 98.5%) or a fraction (12/40 becomes 30.0). Saved in this browser (ayp.scorecards). */
-const SC_FP = [
-  ['Demand generation', [
-    ['Percentage of WRA who have heard about at least one FP method', 'Nigeria Demographic and Health Survey (NDHS) 2023–2024'],
-    ['Percentage of facilities supported with community mobilization for contraceptive uptake', 'FPSS Report, ISS Report, TCI Report, DHIS2'],
-    ['Percentage of facilities with Green Dot logo', 'FPSS Report, ISS Report, TCI Report, SFH Report'],
-    ['Percentage of facilities with SBCC materials', 'FPSS Report, ISS Report, SFH Report, DKT Report'],
-    ['Number of adolescents (male and female) reached with contraceptive information', 'AYSRH Reports, YEDI, TCI, UNFPA, AHI, YESGIRL', 'num']]],
-  ['Service delivery', [
-    ['Percentage of public health facilities providing FP services', 'DHIS2 and LMIS'],
-    ['Percentage of private health facilities providing FP services', 'IntegratE/Directorate of Pharmaceutical Services, ePharma4FP'],
-    ['Percentage of trained CPs and PPMVs', 'AYSRH Reports'],
-    ['Percentage of facilities with FP-trained HWs', 'NHLMIS'],
-    ['Percentage of registered private facilities reporting FP services data', 'Program Report'],
-    ['Percentage of public health facilities with trained providers for adolescent reproductive health', 'State Report (LMCU)']]],
-  ['Commodity supply', [
-    ['Number of facilities providing FP services with stock-out of any FP (bi-monthly)', 'Health Budget Performance Review', 'num', 'lower'],
-    ['LMIS reporting rate on NHLMIS', 'DFH&N, TCI'],
-    ['Number of facilities providing FP services with HWs trained on CMLS', 'Medical Officer of Health, LGA/LCDA', 'num'],
-    ['Number of LMDs held', 'Family Planning Managers', 'num']]],
-  ['Advocacy, regulations and finance', [
-    ['Percentage of state contribution to the FP budget', 'Program Reports'],
-    ['Percentage of total partner contribution to AOP (CIP)', 'FPSS Program Reports'],
-    ['Percentage of LGAs with FP budget allocation', 'TCI/MSI/DKT/DHIS2/HEFAMAA (225), TCI, DKT and MSI'],
-    ['Percentage of LGAs that contribute imprest to FP', 'DHIS2, HEFAMAA']]],
-  ['Monitoring and evaluation', [
-    ['Percentage of FP TWG meetings held', 'IntegratE, PCN, LSMOH'],
-    ['Percentage of public facilities providing FP where FPSS was conducted', 'IntegratE, PCN, Director of Pharmaceutical Services'],
-    ['Percentage of private facilities providing FP where FPSS was conducted', 'CIP Document'],
-    ['Percentage of private health facilities providing FP services integrated/uploaded into the NHMIS', 'DHIS2, HEFAMAA'],
-    ['Percentage of CPs and PPMVs providing FP services integrated into the NHMIS', 'IntegratE, PCN, LSMOH'],
-    ['Number of DQAs held', 'IntegratE, PCN, Director of Pharmaceutical Services', 'num'],
-    ['AOP implementation rate', 'CIP document']]],
-];
-const {COL:SC_COL, parse:scParse, rate:scRate, fmt:scFmt, areas:scAreas, cellStyle:scCellStyle, legend:scLegend, summary:scSummary, view:scView} = Scorecard;
+const {parse:scParse, rate:scRate, cellStyle:scCellStyle, legend:scLegend, summary:scSummary, view:scView} = Scorecard;
 const SC = {id:null, mode:'view'};
-const scAll = () => store.get('scorecards', []);
+const scStored = () => store.get('scorecards', []);
+const scAll = () => scStored().filter(s => s.wb);
 const scCur = () => { const l = scAll(); return l.find(s => s.id === SC.id) || l[0] || null; };
-function scPut(s){ s.updated = Date.now(); const l = scAll(), ix = l.findIndex(x => x.id === s.id); if (ix < 0) l.push(s); else l[ix] = s; store.set('scorecards', l); SC.id = s.id; }
+function scPut(s){ s.updated = Date.now(); const l = scStored(), ix = l.findIndex(x => x.id === s.id); if (ix < 0) l.push(s); else l[ix] = s; store.set('scorecards', l); SC.id = s.id; }
 const pubInd = () => { const pub = store.get('published', {}); return IND.map(i => { const p = pub[i.id]; return p && p.den > 0 ? {...i, num:p.num, den:p.den, dummy:false, status:'ok', source:p.source || i.source} : i; }); };
-const scRow = (area, name, source, type, dir, v) => ({id:uid(), area, name, source:source || '', type:type || 'pct', dir:dir || 'higher', v:v || {}});
-function scMake(kind, title){
-  const s = {id:'sc-' + uid(), title, bands:{green:61, amber:35}, years:[], rows:[], created:Date.now()};
-  if (kind === 'wb'){ const w = Scorecard.fromData(D, pubInd()); Object.assign(s, {years:w.years, rows:w.rows.map(r => ({...r, id:uid()}))}); }
-  else if (kind === 'fp'){ s.years = ['2019', '2020', '2021', '2022', '2023', '2024']; SC_FP.forEach(([a, l]) => l.forEach(([n, src, t, d]) => s.rows.push(scRow(a, n, src, t, d)))); }
-  else if (kind === 'ayp'){
-    const pub = store.get('published', {}); s.years = [String(D.period)];
-    IND.forEach(i => { const p = pub[i.id], num = p ? p.num : i.num, den = p ? p.den : i.den;
-      const ok = !i.dummy && num != null && den > 0;
-      s.rows.push(scRow(DOMS.find(d => d.id === i.domain).name, i.name, p ? p.source : i.source, 'pct', i.rule[0] === 'lower' ? 'lower' : 'higher', ok ? {[D.period]:`${num}/${den}`} : {})); });
-  } else { s.years = [String(new Date().getFullYear())]; s.rows.push(scRow('Thematic area 1', 'New indicator', '')); }
-  return s;
+function scMake(title){
+  const w = Scorecard.fromData(D, pubInd());
+  return {...w, id:'sc-' + uid(), title, wb:true, builtIn:false, created:Date.now()};
+}
+const scCsvCell = v => /[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');
+const SC_FIXED = ['s/n', 'domain_area', 'indicator', 'source'];
+function scToCsv(s){
+  return [['S/N', 'domain_area', 'indicator', 'source', ...s.years], ...s.rows.map((r, ix) => [ix + 1, r.area, r.name, r.source, ...s.years.map(y => r.v[y] ?? '')])].map(r => r.map(scCsvCell).join(',')).join('\n');
+}
+/* Values and sources from a CSV in the export layout. Rows are matched to the YAH indicators by S/N, or by indicator name. */
+function scFromCsv(text, s){
+  const t = parseCSV(text.replace(/^﻿/, '')); if (t.length < 2) throw new Error('The file has no rows.');
+  const h = t[0].map(x => String(x).trim()), hl = h.map(x => x.toLowerCase()), ci = k => hl.indexOf(k);
+  const isn = ci('s/n'), ii = ci('indicator'), is = ci('source');
+  if (isn < 0 && ii < 0) throw new Error('Columns S/N or indicator are required (export a CSV to see the layout).');
+  const years = h.filter((x, ix) => x && !SC_FIXED.includes(hl[ix]));
+  const norm = x => String(x ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const n = JSON.parse(JSON.stringify(s)), bad = [];
+  n.years = years; n.rows.forEach(r => r.v = {});
+  t.slice(1).forEach((row, k) => {
+    const sn = isn >= 0 ? parseInt(row[isn], 10) : NaN;
+    const r = sn >= 1 && sn <= n.rows.length ? n.rows[sn - 1] : ii >= 0 ? n.rows.find(x => norm(x.name) === norm(row[ii])) : null;
+    if (!r){ if (row.some(x => String(x).trim())) bad.push(`row ${k + 2}`); return; }
+    if (is >= 0 && String(row[is] ?? '').trim()) r.source = String(row[is]).trim();
+    years.forEach(y => { const x = String(row[h.indexOf(y)] ?? '').trim(); if (x) r.v[y] = x; });
+  });
+  return {n, bad};
 }
 function scEdit(s){
-  const areas = scAreas(s);
-  return `<datalist id="scAreas">${[...new Set(areas.map(a => a.label))].map(a => `<option value="${esc(a)}">`).join('')}</datalist>
-  <div class="tblwrap"><table class="sc-tbl sc-ed"><thead><tr><th class="c">#</th><th>Thematic area</th><th style="min-width:260px">Indicator</th><th style="min-width:180px">Source</th><th>Type</th><th>Better when</th>
-    ${s.years.map(y => `<th class="c" style="min-width:92px">${esc(y)} <button class="btn sm" style="min-height:24px;padding:0 6px" data-sa="year-del" data-y="${esc(y)}" aria-label="Remove period ${esc(y)}">×</button></th>`).join('')}<th></th></tr></thead><tbody>
-  ${s.rows.map((r, ix) => `<tr><td class="c">${ix + 1}</td>
-    <td><input class="in" list="scAreas" data-sc="${r.id}" data-f="area" value="${esc(r.area)}" aria-label="Thematic area, row ${ix + 1}"></td>
-    <td><input class="in" data-sc="${r.id}" data-f="name" value="${esc(r.name)}" aria-label="Indicator, row ${ix + 1}"></td>
+  return `<div class="tblwrap"><table class="sc-tbl sc-ed"><thead><tr><th class="c">S/N</th><th>Domain area</th><th style="min-width:260px">Indicator</th><th style="min-width:200px">Source</th>
+    ${s.years.map(y => `<th class="c" style="min-width:92px">${esc(y)} <button class="btn sm" style="min-height:24px;padding:0 6px" data-sa="year-del" data-y="${esc(y)}" aria-label="Remove period ${esc(y)}">×</button></th>`).join('')}</tr></thead><tbody>
+  ${s.rows.map((r, ix) => `<tr><td class="c">${ix + 1}</td><td class="sm" style="font-weight:600;color:var(--ink2)">${esc(r.area)}</td>
+    <td>${esc(r.name)}<div class="sm">${r.type === 'ctx' ? 'context · not rated' : r.dir === 'lower' ? 'lower is better' : 'higher is better'}${r.numLabel ? ` · ${esc(r.numLabel)} ÷ ${esc(r.denLabel || '—')}` : ''}</div></td>
     <td><input class="in" data-sc="${r.id}" data-f="source" value="${esc(r.source)}" aria-label="Source, row ${ix + 1}"></td>
-    <td><select class="in" data-sc="${r.id}" data-f="type" aria-label="Type, row ${ix + 1}"><option value="pct"${r.type === 'pct' ? ' selected' : ''}>Percent (rated)</option><option value="ctx"${r.type === 'ctx' ? ' selected' : ''}>Percent (not rated)</option><option value="num"${r.type === 'num' ? ' selected' : ''}>Count (not rated)</option></select></td>
-    <td><select class="in" data-sc="${r.id}" data-f="dir" aria-label="Direction, row ${ix + 1}"${r.type !== 'pct' ? ' disabled' : ''}><option value="higher"${r.dir !== 'lower' ? ' selected' : ''}>Higher</option><option value="lower"${r.dir === 'lower' ? ' selected' : ''}>Lower</option></select></td>
-    ${s.years.map(y => { const k = scRate(s, r, scParse(r.v[y])); return `<td><input class="in sc-in" data-sc="${r.id}" data-f="y:${esc(y)}" value="${esc(r.v[y] ?? '')}" style="${scCellStyle(k)}" placeholder="—" aria-label="${esc(r.name)}, ${esc(y)}"></td>`; }).join('')}
-    <td><div class="row" style="gap:4px;flex-wrap:nowrap"><button class="btn sm" data-sa="row-up" data-id="${r.id}" aria-label="Move up"${ix ? '' : ' disabled'}>↑</button><button class="btn sm" data-sa="row-down" data-id="${r.id}" aria-label="Move down"${ix < s.rows.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm danger" data-sa="row-del" data-id="${r.id}" aria-label="Remove indicator">×</button></div></td></tr>`).join('')}
+    ${s.years.map(y => { const k = scRate(s, r, scParse(r.v[y])); return `<td><input class="in sc-in" data-sc="${r.id}" data-f="y:${esc(y)}" value="${esc(r.v[y] ?? '')}" style="${scCellStyle(k)}" placeholder="—" aria-label="${esc(r.name)}, ${esc(y)}"></td>`; }).join('')}</tr>`).join('')}
   </tbody></table></div>
-  <div class="row"><button class="btn" data-sa="row-add">+ Add indicator</button><span class="sub">Type a value (98.5) or a fraction (numerator/denominator, e.g. 12/40) and the cell is rated as you type.</span></div>`;
+  <div class="sub">Indicators and domain areas follow ${esc(D.scorecard.file)}. Type a value (98.5) or a fraction (numerator/denominator, e.g. 12/40); the cell is rated as you type.</div>`;
 }
 PANES.scorecard = function(){
-  const l = scAll(), s = scCur();
-  const top = head('Scorecard builder', 'Enter indicator values by thematic area and period; each value is rated Green, Amber or Red against the score matrix');
-  if (!s) return `${top}<div class="panel" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><h2 style="margin:0">No scorecards yet</h2>
-    <p class="sub" style="margin:0">${D.scorecard ? `The dashboard’s Scorecard page (admins only) shows the ${D.scorecard.rows.length}-indicator workbook scorecard. Make your own here to add years or values, and tick “Show on the dashboard”. ` : ''}Start from the AYP scorecard workbook, the Lagos family planning layout (5 thematic areas, 26 indicators, 2019–2024), from the AYP indicators already in this console, or from a blank sheet.</p>
+  const top = head('Scorecard builder', 'YAH scorecard indicators by domain area and period; each value is rated Green, Amber or Red against the score matrix');
+  if (!D.scorecard) return `${top}<div class="notice">The YAH scorecard indicators are not in this build (data.js has no scorecard). Rebuild with the YAH SCORECARD INDICATORS workbook.</div>`;
+  const l = scAll(), s = scCur(), legacy = scStored().length - l.length;
+  const old = legacy ? `<div class="notice sc-noprint" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span>${legacy} older scorecard${legacy > 1 ? 's' : ''} not based on the YAH scorecard indicators ${legacy > 1 ? 'are' : 'is'} hidden.</span><button class="btn sm danger" data-sa="legacy-del">Remove ${legacy > 1 ? 'them' : 'it'}</button></div>` : '';
+  if (!s) return `${top}${old}<div class="panel" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><h2 style="margin:0">No scorecards yet</h2>
+    <p class="sub" style="margin:0">The dashboard’s Scorecard page (admins only) shows the ${D.scorecard.rows.length} YAH scorecard indicators with the ${esc(D.period)} figures. Create a scorecard here to add earlier years, enter values or change sources, then tick “Show on the dashboard”.</p>
     <button class="btn pri" data-sa="new">+ New scorecard</button></div>`;
   SC.id = s.id;
-  return `${top}
-  <div class="row sc-noprint"><label class="f" style="min-width:min(100%,320px)">Scorecard<select class="in" data-sa-pick>${l.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.title)}</option>`).join('')}</select></label>
+  return `${top}${old}
+  <div class="row sc-noprint"><label class="f" style="min-width:min(100%,320px)">Scorecard<select class="in" data-sa-pick>${l.map(x => `<option value="${x.id}"${x.id === s.id ? ' selected' : ''}>${esc(x.title)}${x.dashboard ? ' (on dashboard)' : ''}</option>`).join('')}</select></label>
     <div class="row" style="align-self:flex-end"><button class="btn pri" data-sa="new">+ New</button><button class="btn" data-sa="dup">Duplicate</button><button class="btn danger" data-sa="del">Delete</button></div></div>
   <div class="panel sc-noprint"><div class="fgrid">
     <label class="f" style="grid-column:span 2">Title<input class="in" data-scs="title" value="${esc(s.title)}"></label>
     <label class="f">Green from (%)<input class="in" type="number" min="1" max="100" data-scs="green" value="${s.bands.green}"></label>
     <label class="f">Amber from (%)<input class="in" type="number" min="0" max="99" data-scs="amber" value="${s.bands.amber}"></label></div>
     <label class="row" style="gap:10px;margin-top:12px;flex-wrap:nowrap;font-size:14px"><input type="checkbox" data-scs="dashboard"${s.dashboard ? ' checked' : ''} style="width:20px;height:20px">
-      <span><b>Show on the dashboard</b> <span class="sub">· replaces the built-in workbook scorecard on the dashboard’s Scorecard page (admins only). One scorecard at a time.</span></span></label></div>
+      <span><b>Show on the dashboard</b> <span class="sub">· replaces the built-in ${esc(D.period)} scorecard on the dashboard’s Scorecard page (admins only). One scorecard at a time.</span></span></label></div>
   <div class="sh sc-noprint"><div class="tabs" role="tablist"><button class="tab${SC.mode === 'view' ? ' on' : ''}" role="tab" data-sa="mode" data-m="view">Scorecard</button><button class="tab${SC.mode === 'edit' ? ' on' : ''}" role="tab" data-sa="mode" data-m="edit">Edit values</button></div>
     <div class="row"><button class="btn" data-sa="year-add">+ Add period</button><button class="btn" data-sa="csv">Export CSV</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" accept=".csv,text/csv" id="scFile" hidden></label><button class="btn" data-sa="print">Print / PDF</button></div></div>
   <section class="sc-print"><h2 class="sc-title">${esc(s.title)}</h2>${scLegend(s)}
   ${SC.mode === 'edit' ? scEdit(s) : scView(s)}
   <h2 style="margin-top:18px">Computed scores</h2><div id="scSum">${scSummary(s)}</div></section>
-  <div class="sub sc-noprint">${s.rows.length} indicators · ${s.years.length} period${s.years.length === 1 ? '' : 's'} · saved in this browser ${fmtT(s.updated)}. CSV columns: thematic_area, indicator, source, type (pct/num), better_when (higher/lower), then one column per period.</div>`;
+  <div class="sub sc-noprint">${s.rows.length} YAH indicators · ${Scorecard.areas(s).length} domain areas · ${s.years.length} period${s.years.length === 1 ? '' : 's'} · saved in this browser ${fmtT(s.updated)}. CSV columns: S/N, domain_area, indicator, source, then one column per period; rows are matched by S/N.</div>`;
 };
-const scCsvCell = v => /[",\n]/.test(String(v ?? '')) ? `"${String(v).replace(/"/g, '""')}"` : String(v ?? '');
-function scToCsv(s){
-  return [['thematic_area', 'indicator', 'source', 'type', 'better_when', ...s.years], ...s.rows.map(r => [r.area, r.name, r.source, r.type, r.dir, ...s.years.map(y => r.v[y] ?? '')])].map(r => r.map(scCsvCell).join(',')).join('\n');
-}
-function scFromCsv(text, s){
-  const t = parseCSV(text.replace(/^﻿/, '')); if (t.length < 2) throw new Error('The file has no rows.');
-  const h = t[0].map(x => String(x).trim()), hl = h.map(x => x.toLowerCase());
-  const ci = k => hl.indexOf(k), ia = ci('thematic_area'), ii = ci('indicator');
-  if (ia < 0 || ii < 0) throw new Error('Columns thematic_area and indicator are required (export a CSV to see the layout).');
-  const fixed = ['thematic_area', 'indicator', 'source', 'type', 'better_when'], years = h.filter((x, ix) => x && !fixed.includes(hl[ix]));
-  s.years = years; s.rows = t.slice(1).filter(r => String(r[ii] ?? '').trim()).map(r => {
-    const v = {}; years.forEach(y => { const x = String(r[h.indexOf(y)] ?? '').trim(); if (x) v[y] = x; });
-    const ty = String(r[ci('type')] ?? '').trim().toLowerCase(), dr = String(r[ci('better_when')] ?? '').trim().toLowerCase();
-    return scRow(String(r[ia] ?? '').trim(), String(r[ii]).trim(), String(r[ci('source')] ?? '').trim(), ty === 'num' ? 'num' : 'pct', dr === 'lower' ? 'lower' : 'higher', v);
-  });
-  return s;
-}
 function scNewDlg(){
   $('#dlgBody').innerHTML = `<h2>New scorecard</h2><form id="scNew" class="fgrid" style="grid-template-columns:1fr">
-    <label class="f">Title<input class="in" name="title" required value="${esc(D.scorecard ? D.scorecard.title : 'Untitled scorecard')}"></label>
-    <fieldset style="border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:8px"><legend class="f" style="font-size:12.5px;font-weight:600;margin-bottom:6px">Start from</legend>
-      ${D.scorecard ? `<label class="row" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="kind" value="wb" checked><span><b>AYP scorecard workbook</b><br><span class="sub">${D.scorecard.rows.length} indicators from ${esc(D.scorecard.file)}, grouped by thematic area, with the dashboard's ${esc(D.period)} values. Add earlier years with “+ Add period”.</span></span></label>` : ''}
-      <label class="row" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="kind" value="fp"${D.scorecard ? '' : ' checked'}><span><b>Family planning layout</b><br><span class="sub">5 thematic areas, 26 indicators with sources, periods 2019–2024. Values left blank to fill in.</span></span></label>
-      <label class="row" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="kind" value="ayp"><span><b>AYP scorecard indicators</b><br><span class="sub">The ${IND.length} indicators in this console, grouped by domain, with ${esc(D.period)} values (published values where set).</span></span></label>
-      <label class="row" style="gap:8px;flex-wrap:nowrap"><input type="radio" name="kind" value="blank"><span><b>Blank</b><br><span class="sub">One row and one period to start.</span></span></label></fieldset>
+    <label class="f">Title<input class="in" name="title" required value="${esc(D.scorecard.title)}"></label>
+    <p class="sub" style="margin:0">Uses the ${D.scorecard.rows.length} YAH scorecard indicators from ${esc(D.scorecard.file)} in ${Scorecard.areas(Scorecard.fromData(D, IND)).length} domain areas, starting with the dashboard's ${esc(D.period)} values (published values where set). Add earlier years with “+ Add period”.</p>
     <div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Create</button></div></form>`;
   $('#dlg').showModal();
-  $('#scNew').onsubmit = e => { e.preventDefault(); const f = e.target, kind = f.kind.value;
-    f.title.value = f.title.value.trim() || 'Untitled scorecard';
-    const s = scMake(kind, f.title.value);
-    scPut(s); SC.mode = kind === 'fp' || kind === 'blank' ? 'edit' : 'view'; log('info', `Scorecard “${s.title}” created.`); $('#dlg').close(); render(); };
+  $('#scNew').onsubmit = e => { e.preventDefault(); const s = scMake(e.target.title.value.trim() || D.scorecard.title);
+    scPut(s); SC.mode = 'view'; log('info', `Scorecard “${s.title}” created.`); $('#dlg').close(); render(); };
 }
 function scYearDlg(s){
-  const nums = s.years.map(Number).filter(isFinite), next = nums.length ? String(Math.max(...nums) + 1) : String(new Date().getFullYear());
+  const nums = s.years.map(Number).filter(isFinite), next = nums.length ? String(Math.min(...nums) - 1) : String(D.period);
   $('#dlgBody').innerHTML = `<h2>Add period</h2><form id="scYear" class="fgrid" style="grid-template-columns:1fr"><label class="f">Period label (a year, quarter or month)<input class="in" name="y" required value="${esc(next)}"></label>
     <div class="err" id="yerr" role="alert"></div><div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Add</button></div></form>`;
   $('#dlg').showModal();
   $('#scYear').onsubmit = e => { e.preventDefault(); const y = e.target.y.value.trim();
     if (s.years.includes(y)){ $('#yerr').textContent = 'That period is already in the scorecard.'; return; }
-    s.years.push(y); scPut(s); $('#dlg').close(); render(); };
+    s.years.push(y); s.years.sort((a, b) => String(a).localeCompare(String(b), 'en', {numeric:true})); scPut(s); $('#dlg').close(); render(); };
 }
 document.addEventListener('input', e => {
-  const t = e.target.closest('[data-sc]'); if (!t || t.tagName === 'SELECT') return;
+  const t = e.target.closest('[data-sc]'); if (!t) return;
   const s = scCur(), r = s && s.rows.find(x => x.id === t.dataset.sc); if (!r) return;
   const f = t.dataset.f;
   if (f.startsWith('y:')){ const y = f.slice(2); if (t.value.trim()) r.v[y] = t.value.trim(); else delete r.v[y];
     t.setAttribute('style', scCellStyle(scRate(s, r, scParse(t.value)))); }
-  else { r[f] = t.value; if (f === 'area') delete r.group; }
+  else if (f === 'source') r.source = t.value;
   scPut(s); $('#scSum').innerHTML = scSummary(s);
 });
 document.addEventListener('change', e => {
   const t = e.target;
-  if (t.matches('select[data-sc]')){ const s = scCur(), r = s.rows.find(x => x.id === t.dataset.sc); r[t.dataset.f] = t.value; scPut(s); render(); return; }
-  if (t.matches('[data-sc][data-f="area"]')) { render(); return; }
   if (t.matches('[data-sa-pick]')){ SC.id = t.value; render(); return; }
   if (t.matches('[data-scs]')){ const s = scCur(), k = t.dataset.scs;
-    if (k === 'dashboard'){ const l = scAll().map(x => ({...x, dashboard: x.id === s.id ? t.checked : false})); store.set('scorecards', l);
-      log('info', t.checked ? `Scorecard “${s.title}” set to show on the dashboard.` : 'Dashboard scorecard reset to the built-in workbook version.'); render(); return; }
+    if (k === 'dashboard'){ const l = scStored().map(x => ({...x, dashboard: x.id === s.id ? t.checked : false})); store.set('scorecards', l);
+      log('info', t.checked ? `Scorecard “${s.title}” set to show on the dashboard.` : 'Dashboard scorecard reset to the built-in version.'); render(); return; }
     if (k === 'title'){ s.title = t.value.trim() || s.title; }
     else { const g = k === 'green' ? +t.value : s.bands.green, a = k === 'amber' ? +t.value : s.bands.amber;
       if (!(g > a && a >= 0 && g <= 100)){ toast('Green must start above Amber, between 0 and 100.'); render(); return; }
       s.bands = {green:g, amber:a}; }
     scPut(s); render(); return; }
   if (t.id === 'scFile' && t.files[0]){ const file = t.files[0], s = scCur();
-    file.text().then(text => { const n = scFromCsv(text, {...s}); confirmDlg(`Replace the ${s.rows.length} indicators in “${s.title}” with ${n.rows.length} indicators and ${n.years.length} periods from ${file.name}?`, () => {
-      scPut(n); log('info', `Scorecard “${n.title}” loaded from ${file.name}.`); render(); toast(`Loaded ${n.rows.length} indicators.`); }); })
+    file.text().then(text => { const {n, bad} = scFromCsv(text, s);
+      confirmDlg(`Replace the values in “${s.title}” with ${n.years.length} period${n.years.length === 1 ? '' : 's'} from ${file.name}?${bad.length ? ` ${bad.length} row${bad.length > 1 ? 's' : ''} did not match a YAH indicator and will be skipped (${bad.slice(0, 5).join(', ')}${bad.length > 5 ? ', …' : ''}).` : ''}`, () => {
+        scPut(n); log('info', `Scorecard “${n.title}” values loaded from ${file.name}.`); render(); toast(`Loaded ${n.years.length} period${n.years.length === 1 ? '' : 's'}.`); }); })
       .catch(err => toast(err.message)).finally(() => t.value = ''); }
 });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-sa]'); if (!b) return;
-  const act = b.dataset.sa, s = scCur(), ix = s ? s.rows.findIndex(r => r.id === b.dataset.id) : -1;
+  const act = b.dataset.sa, s = scCur();
   if (act === 'new') return scNewDlg();
+  if (act === 'legacy-del'){ const n = scStored().length - scAll().length;
+    return confirmDlg(`Remove ${n} older scorecard${n > 1 ? 's' : ''} not based on the YAH scorecard indicators? Their values are deleted from this browser.`, () => { store.set('scorecards', scAll()); log('warn', `Removed ${n} older scorecard${n > 1 ? 's' : ''}.`); render(); }); }
   if (!s) return;
   if (act === 'mode'){ SC.mode = b.dataset.m; render(); }
   if (act === 'dup'){ const c = JSON.parse(JSON.stringify(s)); c.id = 'sc-' + uid(); c.title = s.title + ' (copy)'; c.dashboard = false; scPut(c); render(); }
-  if (act === 'del') confirmDlg(`Delete the scorecard “${s.title}”?`, () => { store.set('scorecards', scAll().filter(x => x.id !== s.id)); SC.id = null; log('warn', `Scorecard “${s.title}” deleted.`); render(); });
+  if (act === 'del') confirmDlg(`Delete the scorecard “${s.title}”?`, () => { store.set('scorecards', scStored().filter(x => x.id !== s.id)); SC.id = null; log('warn', `Scorecard “${s.title}” deleted.`); render(); });
   if (act === 'year-add') scYearDlg(s);
   if (act === 'year-del') confirmDlg(`Remove the period ${b.dataset.y} and its values?`, () => { s.years = s.years.filter(y => y !== b.dataset.y); s.rows.forEach(r => delete r.v[b.dataset.y]); scPut(s); render(); });
-  if (act === 'row-add'){ const last = s.rows.at(-1), nr = scRow(last ? last.area : 'Thematic area 1', '', ''); if (last && last.group != null) nr.group = last.group; s.rows.push(nr); scPut(s); render();
-    const ins = document.querySelectorAll('[data-f="name"]'); ins[ins.length - 1]?.focus(); }
-  if (act === 'row-del') confirmDlg(`Remove “${s.rows[ix].name || 'this indicator'}”?`, () => { s.rows.splice(ix, 1); scPut(s); render(); });
-  if (act === 'row-up' || act === 'row-down'){ const j = act === 'row-up' ? ix - 1 : ix + 1; [s.rows[ix], s.rows[j]] = [s.rows[j], s.rows[ix]]; scPut(s); render(); }
   if (act === 'csv') download(s.title.replace(/[^\w-]+/g, '_').slice(0, 60) + '.csv', '﻿' + scToCsv(s), 'text/csv');
   if (act === 'print'){ SC.mode = 'view'; render(); setTimeout(() => print(), 50); }
 });
