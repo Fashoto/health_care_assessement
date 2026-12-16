@@ -7,11 +7,11 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261214h">
-<script src="appearance.js?v=20261214h"></script>
-<script src="accounts.js?v=20261214h"></script>
-<script src="auth.js?v=20261214h"></script>
-<script src="scorecard.js?v=20261214h"></script>
+<link rel="stylesheet" href="styles.css?v=20261216a">
+<script src="appearance.js?v=20261216a"></script>
+<script src="accounts.js?v=20261216a"></script>
+<script src="auth.js?v=20261216a"></script>
+<script src="scorecard.js?v=20261216a"></script>
 </head>
 <body>
 <div class="shell">
@@ -19,7 +19,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261214h"></script>
+<script src="data.js?v=20261216a"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -433,7 +433,7 @@ function domainPage(d){
 const IS_ADMIN = !!(ME && ME.role === 'admin' && !ME.mustChange);
 function dashScorecard(){
   let pick = null;
-  try { pick = (JSON.parse(localStorage.getItem('ayp.scorecards') || '[]') || []).find(x => x.dashboard && x.wb); } catch (e) {}
+  try { pick = (JSON.parse(localStorage.getItem('ayp.scorecards') || '[]') || []).find(x => x.dashboard && Scorecard.current(D, x)); } catch (e) {}
   return pick || Scorecard.fromData(D, BASE);
 }
 function scorecardPage(){
@@ -446,7 +446,7 @@ function scorecardPage(){
   return `<main id="pg-scorecard" hidden>
   ${header('Scorecard', `${esc(s.title)} · Lagos State · visible to admins only`, 'list', ins)}
   ${FILTER.lga ? '<div class="notice">The scorecard shows Lagos State values; the LGA filter does not apply here.</div>' : ''}
-  <section class="xp-able sc-print"><div class="sh"><div><h2>${esc(s.title)}</h2><div class="sub">Value in percent by domain. Hover a cell for the numerator and denominator.</div></div>
+  <section class="xp-able sc-print"><div class="sh"><div><h2>${esc(s.title)}</h2><div class="sub">Numerator, denominator and value in percent by domain. Hover a cell for the numerator and denominator definitions.</div></div>
     <div class="row-btns sc-noprint">${s.builtIn ? '' : '<span class="chip" style="padding:3px 10px">From Scorecard builder</span>'}<a class="btn-o" href="admin.html#scorecard">Edit in Scorecard builder</a><button class="btn-o" data-sc-print>Print / PDF</button>${xpTools('')}</div></div>
   ${Scorecard.legend(s)}${Scorecard.view(s)}</section>
   <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by domain.</div></div>${xpTools('')}</div>${Scorecard.summary(s)}</section>
@@ -454,8 +454,8 @@ function scorecardPage(){
   </main>`;
 }
 function footer(){
-  return `<div class="foot">Source: ${esc(D.source)} (sheets DOM 1–DOM 6); LGA boundaries: lga_15042026, Lagos State only. Values are numerator ÷ denominator × 100, recalculated from the domain sheets.
-  Status bands come from each domain sheet; where a sheet gives none, the Domain 1 scorecard band (&lt;50% · 50–79% · ≥80%) is applied and marked “scorecard default”. Values above 100% are flagged “Check data” rather than rated.</div>`;
+  return `<div class="foot">Source: ${esc(D.source)} (all 6 domains); LGA boundaries: lga_15042026, Lagos State only. Values are numerator ÷ denominator × 100, recalculated from the workbook figures (its % column is not used).
+  Status bands come from the workbook’s band columns; where a row gives none, the Domain 1 scorecard band (&lt;50% · 50–79% · ≥80%) is applied and marked “scorecard default”. Values above 100% are flagged “Check data” rather than rated.</div>`;
 }
 
 /* ---------- mount ---------- */

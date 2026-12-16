@@ -1,5 +1,5 @@
 /* Domain scorecard, shared by admin.html (Scorecard builder) and dashboard.html (Scorecard page).
-   Layout follows the printed Lagos scorecard: S/N · domain · indicator · source · value in percent per period,
+   Layout follows the printed Lagos scorecard: S/N · domain · indicator · source · numerator, denominator and value in percent per period,
    each cell coloured by the score matrix (Green / Amber / Red / No information).
    A scorecard: {id, title, bands:{green, amber}, years:[...], rows:[{id, area, name, source, numLabel, denLabel, type, dir, v:{year: raw}}]}
    type: pct (rated) · ctx (percent, not rated) · num (count, not rated).  dir: higher | lower (lower rates on 100 − value).
@@ -24,6 +24,8 @@
     const x = r.dir === 'lower' ? 100 - v : v;
     return x >= s.bands.green ? 'green' : x >= s.bands.amber ? 'amber' : 'red';
   };
+  /* [numerator, denominator] of a fraction value ("12/40"), or null. */
+  const fracOf = raw => { const m = String(raw ?? '').replace(/,/g, '').match(/^\s*(-?\d*\.?\d+)\s*\/\s*(-?\d*\.?\d+)\s*$/); return m ? [+m[1], +m[2]] : null; };
   const fmt = (r, v) => v == null ? '' : r.type === 'num' ? fmtN(v) : v.toFixed(1);
   /* Domain groups in first-seen order. Rows carrying a domain number (group) are grouped by it,
      so two domains with the same name stay separate; otherwise rows are grouped by area name. */
@@ -62,17 +64,21 @@
         <td class="sm">${esc(r.source)}</td>
         ${s.years.map(y => { const raw = r.v[y], v = parse(raw), k = rate(s, r, v);
           const tip = `${y}: ${v == null ? 'No information' : fmt(r, v) + (r.type === 'num' ? '' : '%') + (k === 'check' ? ' · above 100%, check data' : r.type === 'pct' ? ' · ' + COL[k].label : '')}${/\//.test(raw || '') ? ` (${String(raw).split('/').map(x => fmtN(+x)).join(' of ')})` : ''}${r.numLabel ? `\nNumerator: ${r.numLabel}\nDenominator: ${r.denLabel || '—'}` : ''}`;
-          return `<td class="sc-cell" style="${cellStyle(k)}" title="${esc(tip)}">${fmt(r, v)}${k === 'check' ? '<div class="sm">check</div>' : ''}</td>`; }).join('')}</tr>`).join(''); }).join('');
-    return `<div class="tblwrap"><table class="sc-tbl"><thead><tr><th class="c">S/N</th><th>Domain</th><th>Indicator</th><th>Source</th>${s.years.map(y => `<th class="c">Value in percent<br>${esc(y)}</th>`).join('')}</tr></thead>
-      <tbody>${body || `<tr><td colspan="${4 + s.years.length}" class="sub">No indicators yet.</td></tr>`}</tbody></table></div>`;
+          const nd = fracOf(raw);
+          return `<td class="sc-nd-v" title="${esc(r.numLabel ? 'Numerator: ' + r.numLabel : '')}">${nd ? fmtN(nd[0]) : ''}</td><td class="sc-nd-v" title="${esc(r.denLabel ? 'Denominator: ' + r.denLabel : '')}">${nd ? fmtN(nd[1]) : ''}</td><td class="sc-cell" style="${cellStyle(k)}" title="${esc(tip)}">${fmt(r, v)}${k === 'check' ? '<div class="sm">check</div>' : ''}</td>`; }).join('')}</tr>`).join(''); }).join('');
+    return `<div class="tblwrap"><table class="sc-tbl"><thead><tr><th class="c" rowspan="2">S/N</th><th rowspan="2">Domain</th><th rowspan="2">Indicator</th><th rowspan="2">Source</th>${s.years.map(y => `<th class="c sc-yr" colspan="3">${esc(y)}</th>`).join('')}</tr>
+      <tr>${s.years.map(() => '<th class="c sc-nh">Numerator</th><th class="c sc-nh">Denominator</th><th class="c">Value in percent</th>').join('')}</tr></thead>
+      <tbody>${body || `<tr><td colspan="${4 + 3 * s.years.length}" class="sub">No indicators yet.</td></tr>`}</tbody></table></div>`;
   }
 
+  /* Whether a saved scorecard was made on the indicator list in this build (data.js › scorecard.rev). */
+  const current = (D, s) => !!(s && s.wb && D.scorecard && s.rev === D.scorecard.rev);
   /* The workbook scorecard (data.js › scorecard) with values from the indicators passed in
      (already carrying any values published from the admin console). Indicators with no usable figure stay blank. */
   function fromData(D, inds){
     if (!D.scorecard) return null;
     const by = Object.fromEntries(inds.map(i => [i.id, i])), y = String(D.period);
-    return {id:'sc-workbook', title:D.scorecard.title, bands:{green:61, amber:35}, years:[y], builtIn:true,
+    return {id:'sc-workbook', title:D.scorecard.title, rev:D.scorecard.rev, bands:{green:61, amber:35}, years:[y], builtIn:true,
       rows:D.scorecard.rows.map((r, ix) => {
         const src = r.ids.map(id => by[id]).filter(Boolean);
         const ok = src.length > 0 && src.every(i => !i.dummy && i.status !== 'nodata' && i.num != null && i.den > 0);
@@ -83,5 +89,5 @@
           type: rule === 'context' ? 'ctx' : 'pct', dir: rule === 'lower' ? 'lower' : 'higher', v: ok ? {[y]: `${num}/${den}`} : {}};
       })};
   }
-  window.Scorecard = {COL, parse, rate, fmt, areas, stats, cellStyle, legend, summary, view, fromData};
+  window.Scorecard = {COL, parse, rate, fmt, fracOf, current, areas, stats, cellStyle, legend, summary, view, fromData};
 })();
