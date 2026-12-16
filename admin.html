@@ -7,11 +7,11 @@
 <meta name="claude:search" content="Admin console for a health scorecard dashboard. Sign in, register data sources such as DHIS2, KoboToolbox, ODK Central, Excel or CSV uploads, Google Sheets and REST APIs, map each indicator's numerator and denominator to a source, test connections, run a sync and publish values to the dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261214h">
-<script src="appearance.js?v=20261214h"></script>
-<script src="accounts.js?v=20261214h"></script>
-<script src="auth.js?v=20261214h"></script>
-<script src="scorecard.js?v=20261214h"></script>
+<link rel="stylesheet" href="styles.css?v=20261216a">
+<script src="appearance.js?v=20261216a"></script>
+<script src="accounts.js?v=20261216a"></script>
+<script src="auth.js?v=20261216a"></script>
+<script src="scorecard.js?v=20261216a"></script>
 <style>
 [hidden]{display:none!important}
 .login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
@@ -104,7 +104,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <div id="toast" class="toast" hidden role="status"></div>
 
-<script src="data.js?v=20261214h"></script>
+<script src="data.js?v=20261216a"></script>
 <script>
 {
 /* ---------------- auth (client-side, proof of concept) ---------------- */
@@ -155,7 +155,7 @@ const AUTH_LABEL = {none:'No authentication', basic:'Username + password (Basic)
 function seed(){
   if (store.get('seeded', false)) return;
   const wb = {id:'src-workbook', type:'file', name:'YAH scorecard workbook', url:'', auth:{kind:'none'}, status:'ok', lastTest:Date.now(),
-              msg:'Loaded from the build (sheets DOM 1–DOM 6).', note:'Built-in'};
+              msg:`Loaded from the build (${D.source}).`, note:'Built-in'};
   const examples = [
     {id:'src-dhis2', type:'dhis2', name:'Lagos DHIS2 (example)', url:'https://dhis2.example.org', auth:{kind:'pat'}, note:'Example: replace with your instance'},
     {id:'src-ndars', type:'rest', name:'NDARS HIV data (example)', url:'https://api.example.org', auth:{kind:'bearer'}, note:'Example: replace with your instance'},
@@ -590,13 +590,14 @@ function download(name, text, type){
 }
 
 /* ---------------- scorecard builder ---------------- */
-/* Scorecards built on the YAH scorecard indicators only (data.js › scorecard, from YAH SCORECARD INDICATORS.xlsx):
-   the 28 indicators and their domains are fixed; sources, values and periods are edited here.
+/* Scorecards built on the YAH scorecard indicators only (data.js › scorecard, from the combined 6-domain workbook):
+   the indicators and their domains are fixed; sources, values and periods are edited here.
+   Scorecards saved on an earlier indicator list (another scorecard.rev) are hidden and can be removed.
    A cell takes a value (98.5 or 98.5%) or a fraction (12/40 becomes 30.0). Saved in this browser (ayp.scorecards). */
 const {parse:scParse, rate:scRate, cellStyle:scCellStyle, legend:scLegend, summary:scSummary, view:scView} = Scorecard;
 const SC = {id:null, mode:'view'};
 const scStored = () => store.get('scorecards', []);
-const scAll = () => scStored().filter(s => s.wb);
+const scAll = () => scStored().filter(s => Scorecard.current(D, s));
 const scCur = () => { const l = scAll(); return l.find(s => s.id === SC.id) || l[0] || null; };
 function scPut(s){ s.updated = Date.now(); const l = scStored(), ix = l.findIndex(x => x.id === s.id); if (ix < 0) l.push(s); else l[ix] = s; store.set('scorecards', l); SC.id = s.id; }
 const pubInd = () => { const pub = store.get('published', {}); return IND.map(i => { const p = pub[i.id]; return p && p.den > 0 ? {...i, num:p.num, den:p.den, dummy:false, status:'ok', source:p.source || i.source} : i; }); };
@@ -661,9 +662,9 @@ function scEdit(s){
 }
 PANES.scorecard = function(){
   const top = head('Scorecard builder', 'YAH scorecard indicators by domain and period; each value is rated Green, Amber or Red against the score matrix');
-  if (!D.scorecard) return `${top}<div class="notice">The YAH scorecard indicators are not in this build (data.js has no scorecard). Rebuild with the YAH SCORECARD INDICATORS workbook.</div>`;
+  if (!D.scorecard) return `${top}<div class="notice">The YAH scorecard indicators are not in this build (data.js has no scorecard). Rebuild data.js with scripts/build_data.py.</div>`;
   const l = scAll(), s = scCur(), legacy = scStored().length - l.length;
-  const old = legacy ? `<div class="notice sc-noprint" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span>${legacy} older scorecard${legacy > 1 ? 's' : ''} not based on the YAH scorecard indicators ${legacy > 1 ? 'are' : 'is'} hidden.</span><button class="btn sm danger" data-sa="legacy-del">Remove ${legacy > 1 ? 'them' : 'it'}</button></div>` : '';
+  const old = legacy ? `<div class="notice sc-noprint" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span>${legacy} older scorecard${legacy > 1 ? 's' : ''} made on an earlier indicator list ${legacy > 1 ? 'are' : 'is'} hidden (this build has ${D.scorecard.rows.length} indicators in ${Scorecard.areas(Scorecard.fromData(D, IND)).length} domains from ${esc(D.scorecard.file)}).</span><button class="btn sm danger" data-sa="legacy-del">Remove ${legacy > 1 ? 'them' : 'it'}</button></div>` : '';
   if (!s) return `${top}${old}<div class="panel" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><h2 style="margin:0">No scorecards yet</h2>
     <p class="sub" style="margin:0">The dashboard’s Scorecard page (admins only) shows the ${D.scorecard.rows.length} YAH scorecard indicators with the ${esc(D.period)} figures. Create a scorecard here to add earlier years, enter values or change sources, then tick “Show on the dashboard”.</p>
     <button class="btn pri" data-sa="new">+ New scorecard</button></div>`;
@@ -735,7 +736,7 @@ document.addEventListener('click', e => {
   const act = b.dataset.sa, s = scCur();
   if (act === 'new') return scNewDlg();
   if (act === 'legacy-del'){ const n = scStored().length - scAll().length;
-    return confirmDlg(`Remove ${n} older scorecard${n > 1 ? 's' : ''} not based on the YAH scorecard indicators? Their values are deleted from this browser.`, () => { store.set('scorecards', scAll()); log('warn', `Removed ${n} older scorecard${n > 1 ? 's' : ''}.`); render(); }); }
+    return confirmDlg(`Remove ${n} older scorecard${n > 1 ? 's' : ''} made on an earlier indicator list? Their values are deleted from this browser.`, () => { store.set('scorecards', scAll()); log('warn', `Removed ${n} older scorecard${n > 1 ? 's' : ''}.`); render(); }); }
   if (!s) return;
   if (act === 'mode'){ SC.mode = b.dataset.m; render(); }
   if (act === 'dup'){ const c = JSON.parse(JSON.stringify(s)); c.id = 'sc-' + uid(); c.title = s.title + ' (copy)'; c.dashboard = false; scPut(c); render(); }

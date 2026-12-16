@@ -1,11 +1,12 @@
 """Build data.js for the Lagos AYP scorecard dashboard.
 
-Reads the YAH scorecard workbook (sheets DOM 1 .. DOM 6) and the national LGA
-boundary SQLite, keeps Lagos State only, and writes ../data.js
-(window.SCORECARD = {...}).
+Reads the combined YAH scorecard workbook (one sheet, all 6 domains: S/N, DOMAIN,
+INDICATOR, NUMERATOR, FIGURE, DENOMINATOR, FIGURE, % PERF, bands, Data Source, Comment),
+the HPV doses by LGA from the earlier DOM 1..DOM 6 workbook, and the national LGA
+boundary SQLite (Lagos State only), and writes ../data.js (window.SCORECARD = {...}).
 
 Usage:
-    python3 scripts/build_data.py [workbook.xlsx] [lga_boundaries.sqlite]
+    python3 scripts/build_data.py [yah_1_6domain.xlsx] [lga_boundaries.sqlite] [hpv_by_lga.xlsx]
 """
 import json
 import re
@@ -17,14 +18,14 @@ import openpyxl
 
 ROOT = Path(__file__).resolve().parent.parent
 XLSX = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
-    "/Users/BusayoFashoto/Desktop/repo/YAH SCORECARD INDICATORS (1) (1).xlsx")
+    "/Users/BusayoFashoto/Desktop/data_1226/yah_1_6domain.xlsx")
 GPKG = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(
     "/Users/BusayoFashoto/Desktop/4_april_26/4th_april_2026/boundary_data/lga_15042026.sqlite")
-# Indicator list for the domain scorecard page (S/N, DOMAIN, INDICATOR, NUMERATOR, DENOMINATOR).
-SC_XLSX = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(
-    "/Users/BusayoFashoto/Desktop/repo/YAH SCORECARD INDICATORS.xlsx")
+# HPV doses by LGA (table under the indicators in sheet DOM 1 of the earlier workbook).
+HPV_XLSX = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(
+    "/Users/BusayoFashoto/Desktop/repo/YAH SCORECARD INDICATORS (1) (1).xlsx")
 
-# Rating rules, one per indicator row in sheet order.
+# Rating rules, one per indicator row in workbook order, grouped by domain.
 #   ("higher", good, fair): >= good is Good, >= fair is Fair, otherwise Poor
 #   ("lower",  good, fair): <  good is Good, <= fair is Fair, otherwise Poor
 #   ("context",)          : reported but not rated (no direction or target set)
@@ -63,13 +64,14 @@ RULES = {
     "DOM 6": [(("higher", 80, 60), "20–50% · 60–70% · 80–100%", "sheet")],
 }
 
+# Domains in workbook order (column DOMAIN); the workbook's own names are kept.
 DOMAINS = [
-    ("DOM 1", "d1", "Health outcomes and conditions", "heart"),
-    ("DOM 2", "d2", "Health behaviours and risks", "activity"),
-    ("DOM 3", "d3", "Systems performance and interventions", "building"),
-    ("DOM 4", "d4", "Socio-cultural, economic, educational and environmental determinants", "book"),
-    ("DOM 5", "d5", "Policies, programmes and laws", "scale"),
-    ("DOM 6", "d6", "Subjective well-being", "smile"),
+    ("DOM 1", "d1", "heart"),
+    ("DOM 2", "d2", "activity"),
+    ("DOM 3", "d3", "building"),
+    ("DOM 4", "d4", "book"),
+    ("DOM 5", "d5", "scale"),
+    ("DOM 6", "d6", "smile"),
 ]
 
 # Readable labels; the sheet wording is kept as `sheetName`.
@@ -108,9 +110,10 @@ SHORT = {
     "d6-1": "AYP with someone to talk to about problems",
 }
 
-# Column positions (0-based) of source and comment per sheet.
-SRC_COL = {"DOM 1": 11, "DOM 2": 11, "DOM 3": 11, "DOM 4": 8, "DOM 5": 8, "DOM 6": None}
-COM_COL = {"DOM 1": 12, "DOM 2": 12, "DOM 3": 12, "DOM 4": 12, "DOM 5": None, "DOM 6": None}
+# Column positions (0-based) in the combined sheet.
+C_SN, C_DOM, C_IND, C_NUML, C_NUM, C_DENL, C_DEN, C_SRC, C_COM = 0, 1, 2, 3, 4, 5, 6, 11, 12
+# A "source" that is really a band label (one row has its bands shifted one column right).
+BAND_RE = re.compile(r"^[<>]?\s*\d+(\.\d+)?\s*(-\s*\d+(\.\d+)?)?\s*%?$")
 
 
 def clean(v):
@@ -136,26 +139,35 @@ def rate(rule, pct):
     return "good" if pct < good else "fair" if pct <= fair else "poor"
 
 
+def read_rows(wb):
+    """Indicator rows of the combined sheet, grouped by domain (name carried down column B)."""
+    ws = wb.worksheets[0]
+    hdr = [clean(c) for c in next(ws.iter_rows(max_row=1, values_only=True))]
+    assert hdr[C_IND] == "INDICATOR" and hdr[C_DOM] == "DOMAIN", hdr
+    groups, dom = [], None
+    for r in ws.iter_rows(min_row=2, values_only=True):
+        r = list(r) + [None] * 14
+        if not clean(r[C_IND]):
+            continue
+        if clean(r[C_DOM]):
+            dom = clean(r[C_DOM])
+            if not groups or groups[-1][0].lower() != dom.lower():
+                groups.append((dom, []))
+        assert dom, "indicator row before the first domain"
+        groups[-1][1].append(r)
+    return groups
+
+
 def read_indicators(wb):
-    out = []
-    for sheet, did, dname, _ in DOMAINS:
-        ws = wb[sheet]
-        rows = [list(r) for r in ws.iter_rows(min_row=2, values_only=True)]
-        found = []
-        for i, r in enumerate(rows):
-            ind = clean(r[2]) if len(r) > 2 else None
-            if not ind:
-                if found:
-                    break
-                continue
-            numv, denv = r[4], r[6]
-            # DOM 6 keeps its figures on the following row.
-            if sheet == "DOM 6" and numv is None and i + 1 < len(rows):
-                numv, denv = rows[i + 1][4], rows[i + 1][6]
-            found.append((r, numv, denv))
+    groups = read_rows(wb)
+    assert len(groups) == len(DOMAINS), [g[0] for g in groups]
+    out, names = [], []
+    for (dname, found), (sheet, did, _) in zip(groups, DOMAINS):
+        names.append(dname)
         rules = RULES[sheet]
-        assert len(rules) == len(found), (sheet, len(rules), len(found))
-        for k, ((r, numv, denv), (rule, band, basis)) in enumerate(zip(found, rules)):
+        assert len(rules) == len(found), (dname, len(rules), len(found))
+        for k, (r, (rule, band, basis)) in enumerate(zip(found, rules)):
+            numv, denv = r[C_NUM], r[C_DEN]
             n, d = num(numv), num(denv)
             note = None
             if n is None or d is None or d == 0:
@@ -174,31 +186,30 @@ def read_indicators(wb):
                 if pct > 100:
                     status = "check"
                     note = "Above 100%: numerator and denominator are not on the same population."
-            src = clean(r[SRC_COL[sheet]]) if SRC_COL[sheet] is not None and len(r) > SRC_COL[sheet] else None
-            com = clean(r[COM_COL[sheet]]) if COM_COL[sheet] is not None and len(r) > COM_COL[sheet] else None
-            if src and src.strip() == "":
+            src, com = clean(r[C_SRC]), clean(r[C_COM])
+            if isinstance(src, str) and BAND_RE.match(src):
                 src = None
-            if sheet == "DOM 5" and src == "No Evidence":
+            if src == "No Evidence":
                 com, src = "No evidence provided.", None
             out.append({
                 "id": f"{did}-{k + 1}",
                 "domain": did,
-                "name": SHORT.get(f"{did}-{k + 1}", clean(r[2])),
-                "sheetName": clean(r[2]),
-                "numLabel": clean(r[3]),
+                "name": SHORT.get(f"{did}-{k + 1}", clean(r[C_IND])),
+                "sheetName": clean(r[C_IND]),
+                "numLabel": clean(r[C_NUML]),
                 "num": n,
-                "denLabel": clean(r[5]),
+                "denLabel": clean(r[C_DENL]),
                 "den": d,
                 "pct": pct,
                 "status": status,
                 "rule": list(rule),
                 "band": band,
                 "basis": basis,
-                "source": src,
-                "comment": com,
+                "source": src if isinstance(src, str) or src is None else str(src),
+                "comment": com if isinstance(com, str) or com is None else str(com),
                 "note": note,
             })
-    return out
+    return out, names
 
 
 def read_hpv(wb):
@@ -248,47 +259,13 @@ def add_dummy(indicators, hpv):
         i["lga"] = rows
 
 
-# Scorecard rows in workbook order -> the dashboard indicator(s) that supply the value.
-# Several ids are summed (numerators and denominators). An empty list means no figure yet;
-# its rule then comes from the second item.
-SC_MATCH = [
-    ["d1-1"], ["d1-2"],                                   # SRH information / services
-    ["d2-1"], ["d2-2"], ([], "higher"),                   # contraception male / female; SBA deliveries
-    ["d3-1"], ([], "context"), ["d2-3"], ["d3-2"],        # 4 ANC; deliveries 10-24; deliveries 10-19; PNC
-    ["d3-3"], ["d3-4"], ["d3-5"], ["d3-6"], ["d3-7"],     # SV; DV; YFS trained; LWD access; YF corners
-    ["d3-8"], ["d3-9"],                                   # pregnancy mortality; LGAs with YFCs
-    ["d1-3"], ["d1-4"], ["d1-5"], ["d1-8", "d1-9"],       # HPV; HIV; ART; HBV/HCV (summed)
-    ["d1-10"],                                            # TB
-    ["d5-1"], ["d5-2"], ["d5-3"], ["d5-4"], ["d5-5"], ["d5-6"],
-    ["d6-1"],
-]
-
-
-def read_scorecard():
-    if not SC_XLSX.exists():
-        print(f"Scorecard workbook not found ({SC_XLSX}); the Scorecard page is left out.")
-        return None
-    ws = openpyxl.load_workbook(SC_XLSX, data_only=True).worksheets[0]
-    # Domains by name (column B, carried down until the next S/N). The workbook lists
-    # "Health Outcomes and Condition" twice (S/N 1 and 4); both sections form one domain.
-    # Domains are numbered 1, 2, ... in the order they first appear.
-    rows, area, group, nums = [], None, None, {}
-    for r in ws.iter_rows(min_row=2, values_only=True):
-        name = clean(r[3]) if len(r) > 3 else None
-        if r[0] is not None:
-            area = clean(r[1])
-            group = nums.setdefault(area.lower(), len(nums) + 1)
-        if not name:
-            continue
-        rows.append({"group": group, "area": area, "name": name, "numLabel": clean(r[4]), "denLabel": clean(r[5])})
-    assert len(rows) == len(SC_MATCH), (len(rows), len(SC_MATCH))
-    for row, m in zip(rows, SC_MATCH):
-        ids, rule = (m if isinstance(m, tuple) else (m, None))
-        row["ids"] = ids
-        if rule:
-            row["rule"] = rule
+def build_scorecard(indicators, names):
+    """Scorecard page rows: every indicator of the workbook, in workbook order, by domain."""
+    dnum = {did: ix + 1 for ix, (_, did, _) in enumerate(DOMAINS)}
+    rows = [{"group": dnum[i["domain"]], "area": names[dnum[i["domain"]] - 1], "name": i["sheetName"],
+             "numLabel": i["numLabel"], "denLabel": i["denLabel"], "ids": [i["id"]]} for i in indicators]
     return {"title": "Lagos State adolescent & young people health indicators by domain",
-            "file": SC_XLSX.name, "rows": rows}
+            "file": XLSX.name, "rev": f"{XLSX.stem}:{len(rows)}", "rows": rows}
 
 
 def key(s):
@@ -319,8 +296,8 @@ def read_geo(hpv):
 
 def main():
     wb = openpyxl.load_workbook(XLSX, data_only=True)
-    indicators = read_indicators(wb)
-    hpv = read_hpv(wb)
+    indicators, names = read_indicators(wb)
+    hpv = read_hpv(openpyxl.load_workbook(HPV_XLSX, data_only=True))
     geo = read_geo(hpv)
     add_dummy(indicators, hpv)
     data = {
@@ -328,16 +305,12 @@ def main():
         "period": "2025",
         "source": XLSX.name,
         "proofOfConcept": True,
-        "domains": [{"id": did, "sheet": s, "name": n, "icon": ic} for s, did, n, ic in DOMAINS],
+        "domains": [{"id": did, "sheet": s, "name": n, "icon": ic} for (s, did, ic), n in zip(DOMAINS, names)],
         "indicators": indicators,
         "hpv": hpv,
         "lgas": geo,
     }
-    sc = read_scorecard()
-    if sc:
-        ids = {i["id"] for i in indicators}
-        assert all(x in ids for r in sc["rows"] for x in r["ids"]), "unknown indicator id in SC_MATCH"
-        data["scorecard"] = sc
+    data["scorecard"] = build_scorecard(indicators, names)
     js = "window.SCORECARD = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
     (ROOT / "data.js").write_text(js, encoding="utf-8")
     print(f"Wrote data.js: {len(indicators)} indicators, {len(hpv)} LGAs, {len(js)//1024} KB")

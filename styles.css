@@ -303,6 +303,8 @@ body.has-xp{overflow:hidden}
 /* domain scorecard (scorecard.js), admin builder and dashboard page */
 .sc-tbl{min-width:900px}.sc-tbl td{vertical-align:middle}
 .sc-tbl .sc-area{font-weight:800;text-transform:uppercase;font-size:12.5px;letter-spacing:.03em;background:var(--soft);text-align:center;max-width:160px}
+.sc-tbl .sc-nd-v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink2)}
+.sc-tbl th.sc-yr{border-bottom:1px solid var(--line)}.sc-tbl th.sc-nh{font-weight:600}
 .sc-tbl .sc-cell{text-align:center;font-weight:700;font-variant-numeric:tabular-nums;border:2px solid var(--surface);min-width:76px}
 .sc-ed td{padding:6px;vertical-align:top}.sc-ed .in{min-width:120px}
 .sc-nd{display:flex;flex-direction:column;gap:4px;min-width:140px}.sc-nd label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);font-weight:600}.sc-nd label span{width:26px}
