@@ -6,6 +6,7 @@ This dashboard tracks how well Lagos State is meeting the health needs of adoles
 Open `index.html` (cover page) in a browser; the dashboard is `dashboard.html` and the admin console is `admin.html`. All load `data.js` from the same folder.
 
 - **Summary**: status counts, the six domains at a glance, an LGA map with a selectable indicator, and the full indicator table.
+- **Reference sheet**: an introduction, every indicator by domain with its description, numerator, denominator and source (built from `data.js`), key definitions, synonyms and abbreviations. **Download PDF** opens the print dialog; choose “Save as PDF”. The text lives in `reference.js`.
 - **Scorecard** (admins only): the YAH scorecard indicators in the printed Lagos format (S/N · domain · indicator · source · numerator · denominator · value in percent, coloured Green 61–100%, Amber 35–60%, Red below 35%, grey for no information), with computed scores by period and domain. It lists all 32 indicators in the 6 domains of the combined workbook `yah_1_6domain.xlsx`; values are the dashboard's current figures, including published ones. A scorecard made in the admin Scorecard builder with **Show on the dashboard** ticked replaces it. Shown only when signed in as an Admin; this hides the page but is not access control, since the figures are also in `data.js`.
 - **Domain 1–6**: one page per scorecard domain, with indicator cards (value, status, band thresholds), an LGA map limited to that domain's indicators, and the detail table.
 

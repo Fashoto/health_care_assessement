@@ -7,11 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261216a">
-<script src="appearance.js?v=20261216a"></script>
-<script src="accounts.js?v=20261216a"></script>
-<script src="auth.js?v=20261216a"></script>
-<script src="scorecard.js?v=20261216a"></script>
+<link rel="stylesheet" href="styles.css?v=20261216b">
+<script src="appearance.js?v=20261216b"></script>
+<script src="accounts.js?v=20261216b"></script>
+<script src="auth.js?v=20261216b"></script>
+<script src="scorecard.js?v=20261216b"></script>
+<script src="reference.js?v=20261216b"></script>
 </head>
 <body>
 <div class="shell">
@@ -19,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261216a"></script>
+<script src="data.js?v=20261216b"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -453,6 +454,32 @@ function scorecardPage(){
   ${footer()}
   </main>`;
 }
+/* ---------- reference sheet (introduction, indicators, definitions, synonyms; print to PDF) ---------- */
+function referencePage(){
+  const R = window.AYP_REF; if (!R) return '';
+  let sn = 0;
+  const body = DOMS.map(d => { const rs = BASE.filter(i => i.domain === d.id);
+    return rs.map((i, ix) => `<tr><td class="c">${++sn}</td>${ix ? '' : `<td rowspan="${rs.length}" class="sc-area">${esc(d.name)}</td>`}
+      <td><b>${esc(i.sheetName || i.name)}</b>${i.sheetName && i.name !== i.sheetName ? `<div class="sm">${esc(i.name)}</div>` : ''}<div class="sm">${i.rule[0] === 'context' ? 'Context · not rated' : `${i.rule[0] === 'lower' ? 'Lower is better' : 'Higher is better'} · band ${esc(i.band)}`}</div></td>
+      <td>${esc(i.numLabel || '—')}</td><td>${esc(i.denLabel || '—')}</td><td>${i.source ? esc(i.source) : '<span class="sub">Not stated</span>'}</td></tr>`).join(''); }).join('');
+  const two = (rows, h1, h2) => `<div class="tblwrap"><table class="rf-tbl"><thead><tr><th>${h1}</th><th>${h2}</th></tr></thead><tbody>${rows.map(([a, b]) => `<tr><td style="font-weight:700;white-space:nowrap">${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<main id="pg-reference" hidden>
+  ${header('Reference sheet', 'Domains, indicator definitions, key terms and synonyms', 'book',
+    [`${BASE.length} indicators in ${DOMS.length} domains, from ${esc(D.source)}.`, `${BASE.filter(i => !i.source).length} indicators have no data source recorded in the workbook.`, 'Use “Download PDF” and choose “Save as PDF” as the printer.'])}
+  <div class="rf-doc sc-print">
+  <div class="sh"><div><h2 class="rf-h1">Lagos State AYP Health Scorecard · Reference sheet</h2><div class="sub">Adolescents and young people aged 10–24 · data period ${esc(D.period)} · ${esc(D.source)}</div></div>
+    <div class="row-btns sc-noprint"><button class="btn-o" data-rf-pdf>${ico('list',16)} Download PDF</button></div></div>
+  <section class="rf-sec"><h2>1. Introduction</h2>${R.intro.map(p => `<p>${esc(p)}</p>`).join('')}
+    <p><b>Domains:</b> ${DOMS.map((d, ix) => `${ix + 1}. ${esc(d.name)} (${BASE.filter(i => i.domain === d.id).length})`).join(' · ')}</p></section>
+  <section class="rf-sec"><h2>2. Indicators by domain</h2>
+    <div class="tblwrap"><table class="sc-tbl rf-tbl"><thead><tr><th class="c">S/N</th><th>Domain</th><th>Indicator description</th><th>Numerator</th><th>Denominator</th><th>Source</th></tr></thead><tbody>${body}</tbody></table></div></section>
+  <section class="rf-sec"><h2>3. Key definitions</h2>${two(R.definitions, 'Term', 'Definition')}</section>
+  <section class="rf-sec"><h2>4. Synonyms</h2><p class="sub">Different wordings used in the source data for the same thing.</p>${two(R.synonyms, 'Term used here', 'Also written as')}
+    <h3 style="margin:16px 0 8px">Abbreviations</h3>${two(R.abbreviations, 'Abbreviation', 'Meaning')}</section>
+  </div>
+  ${footer()}
+  </main>`;
+}
 function footer(){
   return `<div class="foot">Source: ${esc(D.source)} (all 6 domains); LGA boundaries: lga_15042026, Lagos State only. Values are numerator ÷ denominator × 100, recalculated from the workbook figures (its % column is not used).
   Status bands come from the workbook’s band columns; where a row gives none, the Domain 1 scorecard band (&lt;50% · 50–79% · ≥80%) is applied and marked “scorecard default”. Values above 100% are flagged “Check data” rather than rated.</div>`;
@@ -462,6 +489,7 @@ function footer(){
 $('#nav').innerHTML = `<div class="brand">AYP Scorecard</div><div class="brand-sub">Lagos State · Adolescent &amp; Young People Health, ${D.period}</div>
   <a class="nv" href="#summary" data-nav="summary"><span class="n">${ico('grid',13)}</span><span>Summary</span></a>
   ${IS_ADMIN && D.scorecard ? `<a class="nv" href="#scorecard" data-nav="scorecard"><span class="n">${ico('list',13)}</span><span>Scorecard</span></a>` : ''}
+  ${window.AYP_REF ? `<a class="nv" href="#reference" data-nav="reference"><span class="n">${ico('book',13)}</span><span>Reference sheet</span></a>` : ''}
   <div class="nav-sep">Domains</div>
   ${DOMS.map((d,ix) => `<a class="nv" href="#${d.id}" data-nav="${d.id}"><span class="n">${ix+1}</span><span>${esc(d.name)}</span></a>`).join('')}
   <div class="nav-sep">Manage</div>
@@ -486,7 +514,7 @@ function mount(keep){
   document.body.classList.remove('has-xp');
   IND = applyFilter();
   const y = scrollY;
-  $('#pages').innerHTML = summaryPage() + scorecardPage() + DOMS.map(domainPage).join('');
+  $('#pages').innerHTML = summaryPage() + scorecardPage() + referencePage() + DOMS.map(domainPage).join('');
   mapsReady = {}; route(); if (keep) scrollTo(0, y);
 }
 function route(){
@@ -505,6 +533,7 @@ document.addEventListener('keydown', e => { const o = e.target.closest && e.targ
 document.addEventListener('click', e => {
   const x = e.target.closest('[data-x]'); if (x){ toggleXp(x.closest('.xp-able')); return; }
   if (e.target.closest('[data-sc-print]')){ print(); return; }
+  if (e.target.closest('[data-rf-pdf]')){ const t = document.title; document.title = `Lagos AYP Scorecard - Reference sheet ${D.period}`; print(); document.title = t; return; }
   if (e.target.closest('[data-flt-clear]')){ FILTER.lga = ''; saveFilter(); mount(true); return; }
   const o = e.target.closest('[data-open]'); if (o){ openBreakdown(o.dataset.open); return; }
   const t = e.target.closest('[data-toggle]');
