@@ -313,4 +313,8 @@ body.has-xp{overflow:hidden}
 .sc-legend{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;font-size:13px;margin:6px 0 12px}.sc-legend>span{display:inline-flex;align-items:center;gap:6px}
 .sc-sw{display:inline-block;padding:3px 10px;border-radius:6px;font-weight:700;font-size:12px;border:1px solid var(--line)}
 .sc-title{margin:0 0 4px}
+.rf-doc{display:flex;flex-direction:column;gap:22px}
+.rf-sec h2{margin:0 0 10px}.rf-sec p{margin:0 0 10px;line-height:1.55;max-width:90ch}
+.rf-tbl td{vertical-align:top;line-height:1.45}.rf-tbl.sc-tbl{min-width:960px}
+@media print{@page{margin:14mm}.rf-doc .tblwrap{overflow:visible;max-height:none}.rf-tbl{min-width:0!important;font-size:10.5px}.rf-tbl tr{break-inside:avoid}.rf-tbl thead{display:table-header-group}.rf-sec h2{break-after:avoid}#pg-reference>header.top{display:none}}
 @media print{nav,.sc-noprint,header.top .hr,.toast,.notice.poc{display:none!important}.shell{display:block}.sc-print .tblwrap{overflow:visible;max-height:none;border:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
