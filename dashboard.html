@@ -7,12 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261216b">
-<script src="appearance.js?v=20261216b"></script>
-<script src="accounts.js?v=20261216b"></script>
-<script src="auth.js?v=20261216b"></script>
-<script src="scorecard.js?v=20261216b"></script>
-<script src="reference.js?v=20261216b"></script>
+<link rel="stylesheet" href="styles.css?v=20261216c">
+<script src="appearance.js?v=20261216c"></script>
+<script src="accounts.js?v=20261216c"></script>
+<script src="auth.js?v=20261216c"></script>
+<script src="scorecard.js?v=20261216c"></script>
+<script src="reference.js?v=20261216c"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261216b"></script>
+<script src="data.js?v=20261216c"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -33,6 +33,8 @@ let IND = BASE;
 const rateBy = (rule, pct) => rule[0] === 'context' ? 'context' : rule[0] === 'higher'
   ? (pct >= rule[1] ? 'good' : pct >= rule[2] ? 'fair' : 'poor')
   : (pct < rule[1] ? 'good' : pct <= rule[2] ? 'fair' : 'poor');
+/* The build's own figures, kept before published values are applied (Compare workbooks page). */
+const BUILD = Object.fromEntries(BASE.map(i => [i.id, i.dummy ? {num:null, den:null} : {num:i.num, den:i.den}]));
 let OVR = {};
 try { OVR = JSON.parse(localStorage.getItem('ayp.published') || '{}'); } catch (e) { OVR = {}; }
 let nOvr = 0;
@@ -480,6 +482,65 @@ function referencePage(){
   ${footer()}
   </main>`;
 }
+/* ---------- compare workbooks (Admins and Data managers) ---------- */
+const CAN_DATA = !!(ME && !ME.mustChange && (ME.role === 'admin' || ME.role === 'editor'));
+const CMP_OFF = new Set();
+/* Workbooks are compared in year order (the year in their period label); labels without a year go last. */
+const cmpYear = w => { const m = String(w.label).match(/(19|20)\d\d/); return m ? +m[0] : 9999; };
+function cmpBooks(){
+  let l = []; try { l = JSON.parse(localStorage.getItem('ayp.workbooks') || '[]') || []; } catch (e) {}
+  return [{id:'build', label:String(D.period), file:D.source, builtIn:true, rows:BUILD}, ...l.filter(w => w && w.rows)]
+    .sort((a, b) => cmpYear(a) - cmpYear(b) || String(a.label).localeCompare(String(b.label), 'en', {numeric:true}));
+}
+const cmpVal = r => r && r.num != null && r.den > 0 ? r.num / r.den * 100 : null;
+const cmpSt = (i, v) => v == null ? 'nodata' : v > 100 ? 'check' : rateBy(i.rule, v);
+function cmpData(){
+  const all = cmpBooks(), on = all.filter(w => !CMP_OFF.has(w.id));
+  const cols = on.length ? on : all;
+  const rows = BASE.map(i => { const vals = cols.map(w => cmpVal(w.rows[i.id])), have = vals.map((v, k) => [v, k]).filter(x => x[0] != null);
+    const ch = have.length > 1 ? have.at(-1)[0] - have[0][0] : null;
+    const better = ch == null || Math.abs(ch) < 0.005 || i.rule[0] === 'context' ? null : (i.rule[0] === 'lower' ? ch < 0 : ch > 0);
+    return {i, vals, ch, better}; });
+  return {all, cols, rows};
+}
+function cmpCsv(){
+  const {cols, rows} = cmpData();
+  /* Text that a spreadsheet would run as a formula (= + - @ at the start) is prefixed with ' (numbers are left as they are). */
+  const q = v => { let t = String(v ?? ''); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
+    return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+  return [['S/N', 'domain', 'indicator', ...cols.flatMap(w => [`${w.label} numerator`, `${w.label} denominator`, `${w.label} percent`]), 'change (percentage points)'],
+    ...rows.map((r, ix) => [ix + 1, DOMS.find(d => d.id === r.i.domain).name, r.i.sheetName || r.i.name, ...cols.flatMap((w, k) => { const x = w.rows[r.i.id] || {};
+      return [x.num ?? '', x.den ?? '', r.vals[k] == null ? '' : +r.vals[k].toFixed(2)]; }), r.ch == null ? '' : +r.ch.toFixed(2)])].map(r => r.map(q).join(',')).join('\n');
+}
+function comparePage(){
+  if (!CAN_DATA) return '';
+  const {all, cols, rows} = cmpData(), multi = cols.length > 1;
+  const stats = cols.map((w, k) => { const c = {good:0, fair:0, poor:0, nodata:0, check:0, context:0}; rows.forEach(r => c[cmpSt(r.i, r.vals[k])]++); return c; });
+  const up = rows.filter(r => r.better === true).length, down = rows.filter(r => r.better === false).length;
+  const ins = all.length < 2 ? ['Only the built-in workbook is available. Import another workbook in the admin console (Data & import › Import) with “Keep for workbook comparison” ticked.']
+    : [`${cols.length} workbook${cols.length > 1 ? 's' : ''} compared: ${cols.map(w => esc(w.label)).join(', ')}.`, multi ? `From ${esc(cols[0].label)} to ${esc(cols.at(-1).label)}: ${up} indicator${up === 1 ? '' : 's'} improved, ${down} got worse.` : 'Select two or more workbooks to see the change.'];
+  let sn = 0;
+  const body = DOMS.map(d => { const rs = rows.filter(r => r.i.domain === d.id);
+    return `<tr class="grp"><td colspan="${2 + cols.length + (multi ? 1 : 0)}">${esc(d.name)}</td></tr>` + rs.map(r => `<tr><td class="c">${++sn}</td>
+      <td style="min-width:240px"><b>${esc(r.i.name)}</b><div class="sm">${r.i.rule[0] === 'context' ? 'Context · not rated' : r.i.rule[0] === 'lower' ? 'Lower is better' : 'Higher is better'} · ${esc(r.i.band)}</div></td>
+      ${cols.map((w, k) => { const v = r.vals[k], st = cmpSt(r.i, v), x = w.rows[r.i.id] || {};
+        return `<td class="c" title="${esc(`${w.label}: ${ST[st].label}`)}"><span class="cmp-v" style="background:${ST[st].tint};color:${ST[st].ink}">${v == null ? 'No Data' : fmtP(v)}</span>${v == null ? '' : `<div class="cmp-nd">${fmtN(x.num)} / ${fmtN(x.den)}</div>`}</td>`; }).join('')}
+      ${multi ? `<td class="c" style="font-weight:700;white-space:nowrap;color:${r.better === true ? 'var(--good-i)' : r.better === false ? 'var(--poor-i)' : 'var(--muted)'}">${r.ch == null ? '—' : `${r.ch > 0 ? '▲ +' : r.ch < 0 ? '▼ ' : ''}${r.ch.toFixed(2)} pp`}</td>` : ''}
+      </tr>`).join(''); }).join('');
+  return `<main id="pg-compare" hidden>
+  ${header('Compare workbooks', 'Indicator values side by side across workbooks · Admins and Data managers', 'grid', ins)}
+  ${FILTER.lga ? '<div class="notice">The comparison uses Lagos State values; the LGA filter does not apply here.</div>' : ''}
+  <section class="xp-able"><div class="sh"><div><h2>Workbooks</h2><div class="sub">Untick a workbook to leave it out. The built-in workbook is the build’s ${esc(D.period)} figures (${esc(D.source)}), before any values published from the admin console. Others are imported in the admin console and saved in this browser.</div></div>
+    <div class="row-btns"><a class="btn-o" href="admin.html#import">Import a workbook</a><button class="btn-o" data-cmp-csv>Download CSV</button>${xpTools('')}</div></div>
+    <div class="cmp-pick">${all.map(w => `<label><input type="checkbox" data-cmp="${esc(w.id)}"${CMP_OFF.has(w.id) ? '' : ' checked'}> <b>${esc(w.label)}</b> <span class="sub">${esc(w.file)}${w.builtIn ? ' · built-in' : ''}</span></label>`).join('')}</div></section>
+  <section class="xp-able"><div class="sh"><div><h2>Status by workbook</h2><div class="sub">Each value rated against the indicator’s band.</div></div>${xpTools('')}</div>
+    <div class="tblwrap"><table style="min-width:0"><thead><tr><th>Workbook</th><th class="r">With figures</th><th class="r">${ST.good.label}</th><th class="r">${ST.fair.label}</th><th class="r">${ST.poor.label}</th><th class="r">Context only</th><th class="r">Check data</th><th class="r">No Data</th></tr></thead><tbody>
+    ${cols.map((w, k) => { const c = stats[k]; return `<tr><td style="font-weight:700">${esc(w.label)}<div class="sm">${esc(w.file)}</div></td><td class="r">${BASE.length - c.nodata} of ${BASE.length}</td><td class="r">${c.good}</td><td class="r">${c.fair}</td><td class="r">${c.poor}</td><td class="r">${c.context}</td><td class="r">${c.check}</td><td class="r">${c.nodata}</td></tr>`; }).join('')}</tbody></table></div></section>
+  <section class="xp-able"><div class="sh"><div><h2>Indicators</h2><div class="sub">Value in percent with numerator / denominator.${multi ? ` Change is ${esc(cols.at(-1).label)} minus the earliest workbook with a figure, in percentage points (pp); green means better, red worse.` : ''}</div></div>${xpTools('')}</div>
+    <div class="tblwrap"><table class="cmp-tbl"><thead><tr><th class="c">S/N</th><th>Indicator</th>${cols.map(w => `<th class="c">${esc(w.label)}</th>`).join('')}${multi ? '<th class="c">Change</th>' : ''}</tr></thead><tbody>${body}</tbody></table></div></section>
+  ${footer()}
+  </main>`;
+}
 function footer(){
   return `<div class="foot">Source: ${esc(D.source)} (all 6 domains); LGA boundaries: lga_15042026, Lagos State only. Values are numerator ÷ denominator × 100, recalculated from the workbook figures (its % column is not used).
   Status bands come from the workbook’s band columns; where a row gives none, the Domain 1 scorecard band (&lt;50% · 50–79% · ≥80%) is applied and marked “scorecard default”. Values above 100% are flagged “Check data” rather than rated.</div>`;
@@ -493,6 +554,7 @@ $('#nav').innerHTML = `<div class="brand">AYP Scorecard</div><div class="brand-s
   <div class="nav-sep">Domains</div>
   ${DOMS.map((d,ix) => `<a class="nv" href="#${d.id}" data-nav="${d.id}"><span class="n">${ix+1}</span><span>${esc(d.name)}</span></a>`).join('')}
   <div class="nav-sep">Manage</div>
+  ${CAN_DATA ? `<a class="nv" href="#compare" data-nav="compare"><span class="n">${ico('grid',13)}</span><span>Compare workbooks</span></a>` : ''}
   ${!ME || Auth.ROLES[ME.role].console ? `<a class="nv" href="admin.html"><span class="n">${ico('lock',13)}</span><span>Admin console</span></a>` : ''}
   <a class="nv" href="index.html"><span class="n">⌂</span><span>Home</span></a>
   <div class="nav-foot">${nOvr ? `${nOvr} indicator${nOvr>1?'s':''} updated from admin<br>` : ''}${IND.length} indicators · 20 LGAs<br>Data: ${esc(D.source)}${ME ? `<br><br>Signed in as ${esc(ME.name)}<br><button class="tab" id="dashOut" style="margin-top:6px;min-height:34px;background:rgba(255,255,255,.12);color:var(--nav-ink)">Sign out</button>` : ''}</div>`;
@@ -514,7 +576,7 @@ function mount(keep){
   document.body.classList.remove('has-xp');
   IND = applyFilter();
   const y = scrollY;
-  $('#pages').innerHTML = summaryPage() + scorecardPage() + referencePage() + DOMS.map(domainPage).join('');
+  $('#pages').innerHTML = summaryPage() + scorecardPage() + comparePage() + referencePage() + DOMS.map(domainPage).join('');
   mapsReady = {}; route(); if (keep) scrollTo(0, y);
 }
 function route(){
@@ -528,11 +590,13 @@ function route(){
   window.scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
+document.addEventListener('change', e => { const c = e.target.closest('[data-cmp]'); if (!c) return; if (c.checked) CMP_OFF.delete(c.dataset.cmp); else CMP_OFF.add(c.dataset.cmp); mount(true); });
 document.addEventListener('change', e => { const f = e.target.closest('[data-flt]'); if (!f) return; FILTER[f.dataset.flt] = f.value; saveFilter(); mount(true); });
 document.addEventListener('keydown', e => { const o = e.target.closest && e.target.closest('[data-open]'); if (o && (e.key === 'Enter' || e.key === ' ')){ e.preventDefault(); openBreakdown(o.dataset.open); } });
 document.addEventListener('click', e => {
   const x = e.target.closest('[data-x]'); if (x){ toggleXp(x.closest('.xp-able')); return; }
   if (e.target.closest('[data-sc-print]')){ print(); return; }
+  if (e.target.closest('[data-cmp-csv]')){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + cmpCsv()], {type:'text/csv'})); a.download = 'ayp_workbook_comparison.csv'; document.body.appendChild(a); a.click(); a.remove(); return; }
   if (e.target.closest('[data-rf-pdf]')){ const t = document.title; document.title = `Lagos AYP Scorecard - Reference sheet ${D.period}`; print(); document.title = t; return; }
   if (e.target.closest('[data-flt-clear]')){ FILTER.lga = ''; saveFilter(); mount(true); return; }
   const o = e.target.closest('[data-open]'); if (o){ openBreakdown(o.dataset.open); return; }
