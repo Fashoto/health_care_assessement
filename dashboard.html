@@ -7,12 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217l">
-<script src="appearance.js?v=20261217l"></script>
-<script src="accounts.js?v=20261217l"></script>
-<script src="auth.js?v=20261217l"></script>
-<script src="scorecard.js?v=20261217l"></script>
-<script src="reference.js?v=20261217l"></script>
+<link rel="stylesheet" href="styles.css?v=20261217m">
+<script src="appearance.js?v=20261217m"></script>
+<script src="accounts.js?v=20261217m"></script>
+<script src="auth.js?v=20261217m"></script>
+<script src="scorecard.js?v=20261217m"></script>
+<script src="reference.js?v=20261217m"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261217l"></script>
+<script src="data.js?v=20261217m"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -592,9 +592,6 @@ function scorecardPage(){
   return `<main id="pg-scorecard" hidden>
   ${header('Scorecard', `${esc(s.title)} · Lagos State`, 'list', ins)}
   ${FILTER.lga ? '<div class="notice">The scorecard shows Lagos State values; the LGA filter does not apply here.</div>' : ''}
-  <section class="xp-able sc-print"><div class="sh"><div><h2>${esc(s.title)}</h2><div class="sub">Numerator, denominator and value in percent by domain. Hover a cell for the numerator and denominator definitions.</div></div>
-    <div class="row-btns sc-noprint">${s.builtIn ? '' : '<span class="chip" style="padding:3px 10px">From Scorecard builder</span>'}${CAN_EDIT_SC ? '<a class="btn-o" href="admin.html#scorecard">Edit in Scorecard builder</a>' : ''}<button class="btn-o" data-sc-print>${ico('list',16)} Download PDF</button>${xpTools('')}</div></div>
-  ${Scorecard.legend(s)}${Scorecard.view(s)}</section>
   ${sheetScorecard()}
   <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by domain.</div></div>${xpTools('')}</div>${Scorecard.summary(s)}</section>
   ${footer()}
