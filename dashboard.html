@@ -7,12 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217a">
-<script src="appearance.js?v=20261217a"></script>
-<script src="accounts.js?v=20261217a"></script>
-<script src="auth.js?v=20261217a"></script>
-<script src="scorecard.js?v=20261217a"></script>
-<script src="reference.js?v=20261217a"></script>
+<link rel="stylesheet" href="styles.css?v=20261217c">
+<script src="appearance.js?v=20261217c"></script>
+<script src="accounts.js?v=20261217c"></script>
+<script src="auth.js?v=20261217c"></script>
+<script src="scorecard.js?v=20261217c"></script>
+<script src="reference.js?v=20261217c"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261217a"></script>
+<script src="data.js?v=20261217c"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -41,7 +41,7 @@ let nOvr = 0;
 BASE.forEach(i => {
   const o = OVR[i.id];
   if (!o || !(o.den > 0) || o.num == null) return;
-  Object.assign(i, {num:o.num, den:o.den, pct:o.num / o.den * 100, dummy:false, source:o.source || i.source,
+  Object.assign(i, {num:o.num, den:o.den, pct:o.num / o.den * 100, dummy:false,
     note:`Updated from ${o.source || 'admin console'} on ${new Date(o.at).toLocaleDateString('en-GB')}.`});
   i.status = i.pct > 100 ? 'check' : rateBy(i.rule, i.pct);
   if (i.status === 'check') i.note += ' Above 100%: check numerator and denominator.';
@@ -271,7 +271,7 @@ function specFor(key){
     const explain = `<p><b>${esc(i.name)}</b> = numerator ÷ denominator × 100.</p>
       <p><b>Numerator:</b> ${esc(i.numLabel)}<br><b>Denominator:</b> ${esc(i.denLabel)}</p>
       <p><b>Status bands:</b> ${esc(i.band)}${i.basis === 'default' ? ' (scorecard default; the sheet gives none)' : ''}. ${i.rule[0] === 'lower' ? 'Lower is better.' : i.rule[0] === 'higher' ? 'Higher is better.' : 'Not rated: no target or direction is set.'}</p>
-      <p><b>Source:</b> ${esc(i.source || 'not recorded')}${i.comment ? `<br><b>Workbook comment:</b> ${esc(i.comment)}` : ''}${i.note ? `<br><b>Note:</b> ${esc(i.note)}` : ''}</p>
+      <p><b>Source:</b> ${esc(i.source || '')}${i.comment ? `<br><b>Workbook comment:</b> ${esc(i.comment)}` : ''}${i.note ? `<br><b>Note:</b> ${esc(i.note)}` : ''}</p>
       <p>${b.lga ? 'LGA values are No Data (recorded as 0) for this proof of concept.' : 'This indicator is reported for the state only; there is no LGA breakdown.'}</p>`;
     const note = i.note || '';
     if (!b.lga) return {note, title:`${i.name}: state value`, sub:`${where === 'Lagos State' ? 'Lagos State' : 'Lagos State (no LGA breakdown)'} · ${D.period}`, explain,
@@ -302,10 +302,12 @@ function specFor(key){
     tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, `${x.l.length} · ${x.l.filter(i => i.status !== 'nodata').length} real`]), cols:indCols, rows:indRows(IND), file:'all_indicators'};
   const lab = ST[id].label, list = IND.filter(i => i.status === id);
   return {title:`${lab}: by domain`, sub:`${where} · ${D.period} · ${list.length} indicators`,
-    explain:`<p>Indicators rated “${lab}” against their bands. ${id === 'good' ? 'They meet the on-track threshold.' : id === 'fair' ? 'They are between the off-track and on-track thresholds.' : 'They are below the lowest band (or above it, where lower is better).'}</p>`,
+    explain: id === 'nodata' ? '<p>Indicators with a blank record: the workbook gives no numerator or denominator (or a denominator of 0), so they are shown as No Data (recorded as 0) and left out of the score until real figures arrive.</p>'
+      : `<p>Indicators rated “${lab}” against their bands. ${id === 'good' ? 'They meet the on-track threshold.' : id === 'fair' ? 'They are between the off-track and on-track thresholds.' : 'They are below the lowest band (or above it, where lower is better).'}</p>`,
     tiles:doms.map(x => [`Domain ${domNo(x.d.id)}`, String(x.k[id])]), cols:indCols, rows:indRows(list), file:'indicators_' + id,
     lga:{note:lgaNote, tiles:lgaRows.slice().sort((a, b) => b.k[id] - a.k[id]).map(r => [r.name, `${r.k[id]} indicators`, r.key === FILTER.lga]),
-      cols:['LGA', lab, 'Rated', 'Share of rated (%)'], rows:lgaRows.map(r => { const n = r.k.good + r.k.fair + r.k.poor; return [r.name, r.k[id], n, n ? r.k[id] / n * 100 : null]; })}};
+      cols: id === 'nodata' ? ['LGA', lab, 'Indicators', 'Share of indicators (%)'] : ['LGA', lab, 'Rated', 'Share of rated (%)'],
+      rows:lgaRows.map(r => { const n = id === 'nodata' ? BASE.length : r.k.good + r.k.fair + r.k.poor; return [r.name, r.k[id], n, n ? r.k[id] / n * 100 : null]; })}};
 }
 function cell(v, ix, cols){ const h = cols[ix]; if (v == null || v === '') return '—'; if (h === 'Value (%)') return fmtP(v); return typeof v === 'number' ? fmtN(v) : esc(v); }
 function drawModal(){
@@ -362,7 +364,11 @@ function closeBreakdown(){ $('#bdWrap').hidden = true; document.body.style.overf
 
 /* ---------- pages ---------- */
 const scoreOf = k => { const r = k.good + k.fair + k.poor; return r ? Math.round((k.good * 100 + k.fair * 50) / r) : null; };
-const scoreCell = v => v == null ? '<span class="sm">—</span>' : `<span class="score"><span class="m"><span style="width:${v}%"></span></span>${v}</span>`;
+/* Score colour uses the scorecard bands: green 61–100, yellow 35–60, red below 35; grey when nothing in the domain can be rated. */
+const scoreBand = v => v == null ? 'nodata' : v >= 61 ? 'good' : v >= 35 ? 'fair' : 'poor';
+const scoreCell = v => { const k = scoreBand(v), lab = v == null ? 'No data' : ST[k].label;
+  return v == null ? `<span class="score" title="No rated indicators"><span class="m"><span style="width:100%;background:${ST.nodata.hex}"></span></span><span style="color:var(--muted)">No data</span></span>`
+    : `<span class="score" title="${v}/100 · ${lab}"><span class="m"><span style="width:${Math.max(v, 6)}%;background:${ST[k].hex}"></span></span><span style="color:${ST[k].ink}">${v}</span></span>`; };
 /* how far an indicator sits from its "on track" threshold: 1 = at target, <1 = short of it */
 const ratio = i => i.rule[0] === 'higher' ? i.pct / i.rule[1] : i.pct <= 0 ? 9 : i.rule[1] / i.pct;
 const target = i => i.rule[0] === 'higher' ? `target ≥${i.rule[1]}%` : `target <${i.rule[1]}%`;
@@ -370,6 +376,49 @@ function prow(i){
   return `<a class="prow" href="#${i.domain}"><span class="dn" title="Domain ${domNo(i.domain)}">${domNo(i.domain)}</span>
     <span><span class="nm" style="display:block">${esc(i.name)}</span><span class="sm" style="font-size:12px;color:var(--muted)">${target(i)}${i.dummy ? ' · No Data' : ''}</span></span>
     <span style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span class="pv">${fmtP(i.pct)}</span>${chip(i.status)}</span></a>`;
+}
+/* ---------- automatic summary: plain-language text written in the browser from the figures (rule-based, no AI service) ---------- */
+function autoSummary(){
+  const where = FILTER.lga ? `${LGAN[FILTER.lga]} LGA` : 'Lagos State';
+  const c = count(IND), rated = c.good + c.fair + c.poor, overall = scoreOf(c);
+  const nm = i => esc(/^[A-Z][a-z]/.test(i.name) ? i.name.charAt(0).toLowerCase() + i.name.slice(1) : i.name);
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const ds = DOMS.map(d => { const l = domInd(d.id), k = count(l); return {d, l, k, score:scoreOf(k)}; });
+  const scored = ds.filter(x => x.score != null).sort((a, b) => b.score - a.score);
+  const unscored = ds.filter(x => x.score == null);
+  const off = IND.filter(i => i.status === 'poor').sort((a, b) => ratio(a) - ratio(b));
+  const fair = IND.filter(i => i.status === 'fair');
+  const good = IND.filter(i => i.status === 'good').sort((a, b) => ratio(b) - ratio(a));
+  const nod = ds.filter(x => x.k.nodata).sort((a, b) => b.k.nodata - a.k.nodata);
+  const band = overall == null ? '' : overall >= 61 ? 'in the green range' : overall >= 35 ? 'in the amber range' : 'in the red range';
+  const paras = [];
+  paras.push(['Overall', overall == null ? `No indicator in ${where} can be rated yet for ${esc(D.period)}.`
+    : `For ${where} in ${esc(D.period)}, the scorecard score is <b>${overall} out of 100</b>, ${band}. Of ${plural(IND.length, 'indicator', 'indicators')}, ${rated} can be rated: <b>${c.good} on track</b>, ${c.fair} need attention and <b>${c.poor} off track</b>.`]);
+  if (scored.length){
+    const hi = scored[0].score, lo = scored.at(-1).score, names = l => l.map(x => esc(x.d.name)).join(' and ');
+    const top = scored.filter(x => x.score === hi), bot = scored.filter(x => x.score === lo), mid = scored.filter(x => x.score !== hi && x.score !== lo);
+    paras.push(['Domains', (hi === lo ? `All scored domains are level at ${hi}: ${names(top)}.`
+      : `Strongest: ${names(top)} (score ${hi}). Weakest: ${names(bot)} (score ${lo}).` + (mid.length ? ` In between: ${mid.map(x => `${esc(x.d.name)} ${x.score}`).join('; ')}.` : ''))
+      + (unscored.length ? ` ${names(unscored)} ${unscored.length === 1 ? 'has' : 'have'} no rated indicator, so ${unscored.length === 1 ? 'it has' : 'they have'} no score.` : '')]);
+  }
+  if (good.length) paras.push(['Strengths', `${plural(good.length, 'indicator is', 'indicators are')} on track. The furthest ahead of target: ${good.slice(0, 3).map(i => `${nm(i)} (${fmtP(i.pct)})`).join('; ')}.`]);
+  if (off.length || fair.length) paras.push(['Gaps', (off.length ? `${plural(off.length, 'indicator is', 'indicators are')} off track. The furthest from target: ${off.slice(0, 3).map(i => `${nm(i)} (${fmtP(i.pct)}, band ${esc(i.band)})`).join('; ')}.` : '')
+    + (fair.length ? ` ${plural(fair.length, 'indicator needs', 'indicators need')} attention: ${fair.slice(0, 3).map(i => `${nm(i)} (${fmtP(i.pct)})`).join('; ')}${fair.length > 3 ? ' and others' : ''}.` : '')]);
+  const dq = [];
+  if (c.nodata) dq.push(`<b>${plural(c.nodata, 'indicator has', 'indicators have')} no data</b> (blank record)${nod.length ? `, most in ${nod.slice(0, 2).map(x => `${esc(x.d.name)} (${x.k.nodata})`).join(' and ')}` : ''}; ${c.nodata === 1 ? 'it is' : 'they are'} left out of the score.`);
+  if (c.check) dq.push(`${plural(c.check, 'value is', 'values are')} above 100% and flagged “Check data”.`);
+  if (c.context) dq.push(`${plural(c.context, 'indicator is', 'indicators are')} context only (no target or direction), so not rated.`);
+  if (dq.length) paras.push(['Data gaps', dq.join(' ')]);
+  const focus = ds.filter(x => x.k.poor).sort((a, b) => b.k.poor - a.k.poor).slice(0, 2);
+  if (focus.length || c.nodata) paras.push(['Where to look next', [focus.length ? `The most off-track indicators are in ${focus.map(x => `${esc(x.d.name)} (${x.k.poor})`).join(' and ')}.` : '',
+    c.nodata ? `Filling the ${c.nodata} blank ${c.nodata === 1 ? 'record' : 'records'} would make the score cover all ${IND.length} indicators.` : ''].filter(Boolean).join(' ')]);
+  return paras;
+}
+function autoSummaryBox(){
+  return `<section id="autoSum" class="insights" hidden aria-live="polite"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+    <div><b>${ico('spark',15)} Automatic summary</b> <span class="sub">· written from the figures on this page (rule-based, not an AI model)</span></div>
+    <div class="row-btns"><button class="btn-o sm" data-autosum-copy>Copy text</button><button class="btn-o sm" data-autosum>${ico('x',14)} Hide</button></div></div>
+    ${autoSummary().map(([h, t]) => `<p style="margin:8px 0 0;line-height:1.5"><b>${h}.</b> ${t}</p>`).join('')}</section>`;
 }
 function summaryPage(){
   const c = count(IND), rated = c.good + c.fair + c.poor, withData = IND.length - c.nodata;
@@ -385,9 +434,11 @@ function summaryPage(){
     lagging.length ? `Furthest from target: ${lagging.slice(0,3).map(i => `${esc(i.name.charAt(0).toLowerCase() + i.name.slice(1))} (${fmtP(i.pct)})`).join('; ')}.` : '',
     `${withData} of ${IND.length} indicators have real figures; ${c.nodata} have No Data (shown as 0).`,
   ].filter(Boolean);
-  const other = k => k.check + k.context + k.nodata;
+  const other = k => k.check + k.context;
   return `<main id="pg-summary" hidden>
   ${header('Scorecard summary', `Lagos State · adolescents and young people aged 10–24 · ${D.period} · ${IND.length} indicators across 6 domains`, 'grid', ins)}
+  <div class="row-btns" style="justify-content:flex-end"><button class="btn-o" data-autosum aria-expanded="false" aria-controls="autoSum">${ico('spark',16)} <span>Show auto summary</span></button></div>
+  ${autoSummaryBox()}
   <section class="xp-able"><div class="sh"><div><h2>Headlines</h2><div class="sub">Status counts across all six domains. Click a card to open its breakdown.</div></div>${xpTools('kpi:score')}</div>
   <div class="grid g-kpi">
     ${kpi('Scorecard score', `${overall}<span style="font-size:16px;color:var(--muted);font-weight:700"> /100</span>`, 'On track = 100, needs attention = 50, off track = 0', 'var(--accent)', 'var(--acc-t)', 'grid', 'kpi:score')}
@@ -395,16 +446,17 @@ function summaryPage(){
     ${kpi('On track', c.good, `of ${rated} rated indicators`, ST.good.hex, ST.good.tint, 'check', 'kpi:good')}
     ${kpi('Needs attention', c.fair, `of ${rated} rated indicators`, '#E0902B', ST.fair.tint, 'bang', 'kpi:fair')}
     ${kpi('Off track', c.poor, `of ${rated} rated indicators`, ST.poor.hex, ST.poor.tint, 'x', 'kpi:poor')}
+    ${kpi('No Data / blank', c.nodata, `of ${IND.length} indicators have no figure yet`, ST.nodata.ink, ST.nodata.tint, 'minus', 'kpi:nodata')}
   </div></section>
   <section class="xp-able"><div class="sh"><div><h2>Scorecard by domain</h2><div class="sub">Each domain's status counts and score. Click a row to open the domain.</div></div>
-    ${xpTools('kpi:score', `<div class="legend">${['good','fair','poor','check','context'].map(k => `<span><span class="sw" style="background:${ST[k].hex}"></span>${ST[k].label}</span>`).join('')}</div>`)}</div>
-  <div class="tblwrap"><table><thead><tr><th>Domain</th><th class="c">Indicators</th><th style="min-width:160px">Status mix</th><th class="c">On track</th><th class="c">Needs attention</th><th class="c">Off track</th><th class="c">Other</th><th>Score</th></tr></thead><tbody>
+    ${xpTools('kpi:score', `<div class="legend">${['good','fair','poor','nodata','check','context'].map(k => `<span><span class="sw" style="background:${ST[k].hex}"></span>${ST[k].label}</span>`).join('')}</div>`)}</div>
+  <div class="tblwrap"><table><thead><tr><th>Domain</th><th class="c">Indicators</th><th style="min-width:160px">Status mix</th><th class="c">On track</th><th class="c">Needs attention</th><th class="c">Off track</th><th class="c">No Data / blank</th><th class="c" title="Has a figure but no rating: no target set (context only), or value above 100% (check data)">Not rated</th><th>Score</th></tr></thead><tbody>
   ${domStats.map(({d,l,k,score}) => `<tr class="link" data-href="${d.id}"><td><a href="#${d.id}" style="color:inherit;text-decoration:none;font-weight:700"><span class="sm" style="font-weight:600">Domain ${domNo(d.id)}</span><br>${esc(d.name)}</a></td>
     <td class="c">${l.length}<div class="sm">${l.filter(i => i.status !== 'nodata').length} real${l.some(i => i.status === 'nodata') ? ` · ${l.filter(i => i.status === 'nodata').length} No Data` : ''}</div></td>
-    <td style="vertical-align:middle">${segMini(l)}</td><td class="c">${k.good || '–'}</td><td class="c">${k.fair || '–'}</td><td class="c">${k.poor || '–'}</td><td class="c">${other(k) || '–'}</td><td style="vertical-align:middle">${scoreCell(score)}</td></tr>`).join('')}
-  <tr><td style="font-weight:800">All domains</td><td class="c" style="font-weight:700">${IND.length}</td><td style="vertical-align:middle">${segMini(IND)}</td><td class="c" style="font-weight:700">${c.good}</td><td class="c" style="font-weight:700">${c.fair}</td><td class="c" style="font-weight:700">${c.poor}</td><td class="c" style="font-weight:700">${other(c)}</td><td style="vertical-align:middle">${scoreCell(overall)}</td></tr>
+    <td style="vertical-align:middle">${segMini(l)}</td><td class="c">${k.good || '–'}</td><td class="c">${k.fair || '–'}</td><td class="c">${k.poor || '–'}</td><td class="c">${k.nodata || '–'}</td><td class="c">${other(k) || '–'}</td><td style="vertical-align:middle">${scoreCell(score)}</td></tr>`).join('')}
+  <tr><td style="font-weight:800">All domains</td><td class="c" style="font-weight:700">${IND.length}</td><td style="vertical-align:middle">${segMini(IND)}</td><td class="c" style="font-weight:700">${c.good}</td><td class="c" style="font-weight:700">${c.fair}</td><td class="c" style="font-weight:700">${c.poor}</td><td class="c" style="font-weight:700">${c.nodata}</td><td class="c" style="font-weight:700">${other(c)}</td><td style="vertical-align:middle">${scoreCell(overall)}</td></tr>
   </tbody></table></div>
-  <div class="sub">Other = context-only indicators (no target), values flagged “Check data” and No Data. Score = average of rated indicators, where on track = 100, needs attention = 50 and off track = 0.</div></section>
+  <div class="sub">No Data / blank = no figure in the workbook. Not rated = has a figure but no rating: context-only indicators (no target) and values flagged “Check data” (above 100%). Neither counts towards the score. Score = average of rated indicators, where on track = 100, needs attention = 50 and off track = 0. Score colour: green 61–100, yellow 35–60, red below 35, grey when no indicator in the domain can be rated.</div></section>
   ${mapSection('map-summary', 'all')}
   <details class="all"><summary><span>All ${IND.length} indicators<span class="sub" style="display:block;font-weight:500">Full table with numerators, denominators, status and sources</span></span><span class="chev">${ico('chev',20)}</span></summary>
   <section class="xp-able"><div class="sh"><div class="tabs" id="flt">${['all', ...ORDER.filter(k => c[k])].map((k,ix) => `<button class="tab${ix?'':' on'}" data-f="${k}">${k==='all'?'All':ST[k].label} (${k==='all'?IND.length:c[k]})</button>`).join('')}</div>${xpTools('kpi:all')}</div>
@@ -464,7 +516,7 @@ function referencePage(){
   const body = DOMS.map(d => { const rs = BASE.filter(i => i.domain === d.id);
     return rs.map((i, ix) => `<tr><td class="c">${++sn}</td>${ix ? '' : `<td rowspan="${rs.length}" class="sc-area">${esc(d.name)}</td>`}
       <td><b>${esc(i.sheetName || i.name)}</b>${i.sheetName && i.name !== i.sheetName ? `<div class="sm">${esc(i.name)}</div>` : ''}<div class="sm">${i.rule[0] === 'context' ? 'Context · not rated' : `${i.rule[0] === 'lower' ? 'Lower is better' : 'Higher is better'} · band ${esc(i.band)}`}</div></td>
-      <td>${esc(i.numLabel || '—')}</td><td>${esc(i.denLabel || '—')}</td><td>${i.source ? esc(i.source) : '<span class="sub">Not stated</span>'}</td></tr>`).join(''); }).join('');
+      <td>${esc(i.numLabel || '—')}</td><td>${esc(i.denLabel || '—')}</td><td>${esc(i.source || '')}</td></tr>`).join(''); }).join('');
   const two = (rows, h1, h2) => `<div class="tblwrap"><table class="rf-tbl"><thead><tr><th>${h1}</th><th>${h2}</th></tr></thead><tbody>${rows.map(([a, b]) => `<tr><td style="font-weight:700;white-space:nowrap">${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div>`;
   return `<main id="pg-reference" hidden>
   ${header('Reference sheet', 'Domains, indicator definitions, key terms and synonyms', 'book',
@@ -601,6 +653,9 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-sc-print]')){ const t = document.title; document.title = `Lagos AYP Scorecard - Scorecard ${D.period}`; print(); document.title = t; return; }
   if (e.target.closest('[data-cmp-csv]')){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + cmpCsv()], {type:'text/csv'})); a.download = 'ayp_workbook_comparison.csv'; document.body.appendChild(a); a.click(); a.remove(); return; }
   if (e.target.closest('[data-rf-pdf]')){ const t = document.title; document.title = `Lagos AYP Scorecard - Reference sheet ${D.period}`; print(); document.title = t; return; }
+  if (e.target.closest('[data-autosum]')){ const box = $('#autoSum'), open = box.hidden; box.hidden = !open; document.querySelectorAll('[data-autosum][aria-expanded]').forEach(b => { b.setAttribute('aria-expanded', open); b.querySelector('span').textContent = open ? 'Hide auto summary' : 'Show auto summary'; }); if (open) box.scrollIntoView({block:'nearest', behavior:'smooth'}); return; }
+  if (e.target.closest('[data-autosum-copy]')){ const b = e.target.closest('[data-autosum-copy]'), t = [...$('#autoSum').querySelectorAll('p')].map(p => p.textContent).join('\n\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy text', 1500); }, () => { b.textContent = 'Copy failed'; }); return; }
   if (e.target.closest('[data-flt-clear]')){ FILTER.lga = ''; saveFilter(); mount(true); return; }
   const o = e.target.closest('[data-open]'); if (o){ openBreakdown(o.dataset.open); return; }
   const t = e.target.closest('[data-toggle]');

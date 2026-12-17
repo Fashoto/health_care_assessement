@@ -189,8 +189,6 @@ def read_indicators(wb):
             src, com = clean(r[C_SRC]), clean(r[C_COM])
             if isinstance(src, str) and BAND_RE.match(src):
                 src = None
-            if src == "No Evidence":
-                com, src = "No evidence provided.", None
             out.append({
                 "id": f"{did}-{k + 1}",
                 "domain": did,
