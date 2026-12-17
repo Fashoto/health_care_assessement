@@ -7,11 +7,11 @@
 <meta name="claude:search" content="Admin console for a health scorecard dashboard. Sign in, register data sources such as DHIS2, KoboToolbox, ODK Central, Excel or CSV uploads, Google Sheets and REST APIs, map each indicator's numerator and denominator to a source, test connections, run a sync and publish values to the dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217f">
-<script src="appearance.js?v=20261217f"></script>
-<script src="accounts.js?v=20261217f"></script>
-<script src="auth.js?v=20261217f"></script>
-<script src="scorecard.js?v=20261217f"></script>
+<link rel="stylesheet" href="styles.css?v=20261217g">
+<script src="appearance.js?v=20261217g"></script>
+<script src="accounts.js?v=20261217g"></script>
+<script src="auth.js?v=20261217g"></script>
+<script src="scorecard.js?v=20261217g"></script>
 <style>
 [hidden]{display:none!important}
 .login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
@@ -101,7 +101,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <div id="toast" class="toast" hidden role="status"></div>
 
-<script src="data.js?v=20261217f"></script>
+<script src="data.js?v=20261217g"></script>
 <script>
 {
 /* ---------------- auth (client-side, proof of concept) ---------------- */
@@ -150,7 +150,14 @@ const AUTH_LABEL = {none:'No authentication', basic:'Username + password (Basic)
 
 /* ---------------- seed (first run) ---------------- */
 function seed(){
-  if (store.get('seeded', false)) return;
+  /* Indicator-keyed data (mappings, uploads, published values) from another indicator list would land on the wrong indicators: start them afresh. */
+  if (store.get('seeded', false) && store.get('dataRev', null) !== D.scorecard.rev){
+    ['staged', 'published', 'lastSync', 'lastPublish'].forEach(k => localStorage.removeItem('ayp.' + k));
+    seedWorkbook(); store.set('dataRev', D.scorecard.rev);
+    log('warn', `Indicator list changed to ${D.source}: mappings, uploads and published values were reset; data services are kept.`);
+    return;
+  }
+  if (store.get('seeded', false)){ if (store.get('dataRev', null) == null) store.set('dataRev', D.scorecard.rev); return; }
   const wb = {id:'src-workbook', type:'file', name:'YAH scorecard workbook', url:'', auth:{kind:'none'}, status:'ok', lastTest:Date.now(),
               msg:`Loaded from the build (${D.source}).`, note:'Built-in'};
   const examples = [
@@ -160,18 +167,23 @@ function seed(){
     {id:'src-odk', type:'odk', name:'Youth-friendly centre assessment (example)', url:'https://central.example.org', auth:{kind:'basic'}, note:'Example: replace with your instance'},
   ].map(s => ({...s, status:'new', lastTest:null, msg:'Not tested yet.'}));
   store.set('sources', [wb, ...examples]);
+  seedWorkbook();
+  store.set('settings', {period:D.period, ou:'', timeout:15});
+  store.set('seeded', true); store.set('dataRev', D.scorecard.rev);
+  log('info', 'Admin console initialised: workbook source, example connections and default mappings created.');
+}
+
+/* The build's workbook as an upload source, and every indicator with figures mapped to it (blank ones stay unmapped). */
+function seedWorkbook(){
   const rows = {};
   IND.forEach(i => { if (!i.dummy && i.num != null && i.den != null) rows[i.id] = {num:i.num, den:i.den}; });
   store.set('uploads', {'src-workbook': {file:D.source, at:Date.now(), rows}});
   const maps = {};
-  /* Only indicators with figures are mapped to the built-in workbook; blank ones stay unmapped until a file supplies them. */
   IND.forEach(i => { if (rows[i.id]) maps[i.id] = {num:{src:'src-workbook', q:i.id}, den:{src:'src-workbook', q:i.id}}; });
   store.set('mappings', maps);
-  store.set('settings', {period:D.period, ou:'', timeout:15});
-  store.set('seeded', true);
-  log('info', 'Admin console initialised: workbook source, example connections and default mappings created.');
+  const src = store.get('sources', []), wb = src.find(x => x.id === 'src-workbook');
+  if (wb){ wb.msg = `Loaded from the build (${D.source}).`; wb.lastTest = Date.now(); store.set('sources', src); }
 }
-
 /* ---------------- connectors ---------------- */
 const b64 = s => btoa(unescape(encodeURIComponent(s)));
 function headersFor(src){
@@ -231,8 +243,9 @@ function yahRows(table){
   const hi = table.slice(0, 10).findIndex(r => { const h = r.map(normTxt); return h.includes('indicator') && h.includes('numerator') && h.includes('denominator'); });
   if (hi < 0) return null;
   const h = table[hi].map(normTxt), ii = h.indexOf('indicator'), ni = h.indexOf('numerator'), di = h.indexOf('denominator');
-  const nk = h.indexOf('figure', ni + 1), dk = h.indexOf('figure', di + 1);
-  const nf = nk > ni && (nk < di || di < ni) ? nk : ni, df = dk > di ? dk : di;
+  /* The figure column follows its label column: "FIGURE", "NUMERATORFIGURE" or a repeated "DENOMINATOR" header. */
+  const fig = (i, name) => { const n = h[i + 1] || ''; if (n.includes('figure') || n === name) return i + 1; const k = h.indexOf('figure', i + 1); return k > i ? k : i; };
+  const nf = fig(ni, 'numerator'), df = fig(di, 'denominator');
   const body = table.slice(hi + 1).filter(r => String(r[ii] ?? '').trim());
   const byName = new Map(); IND.forEach(i => { byName.set(normTxt(i.sheetName), i.id); byName.set(normTxt(i.name), i.id); });
   const val = v => { if (v === '' || v == null) return null; const n = typeof v === 'number' ? v : Number(String(v).replace(/,/g, '').trim()); return isFinite(n) ? n : NaN; };
@@ -346,7 +359,8 @@ const DATA = {tab:'services'};
 const DATA_ALIAS = {sources:'services', mapping:'mapping', import:'import', sync:'results', data:null};
 const mappedOk = m => !!(m && m.num && m.num.src && m.num.q && m.den && m.den.src && m.den.q);
 /* Workbooks kept for the dashboard's Compare workbooks page: [{id, label, file, at, by, rows:{indicatorId:{num, den}}}]. */
-const wbList = () => store.get('workbooks', []);
+const wbList = () => store.get('workbooks', []).filter(w => w.rev === D.scorecard.rev);
+const wbOld = () => store.get('workbooks', []).filter(w => w.rev !== D.scorecard.rev).length;
 const hasYear = l => /(19|20)\d\d/.test(String(l || ''));
 const PANES = {
   overview(){
@@ -405,12 +419,12 @@ const PANES = {
   import(){
     const up = store.get('uploads', {}), src = store.get('sources', []).filter(s => s.type === 'file'), wbs = wbList();
     return `<div class="panel" style="display:flex;flex-direction:column;gap:14px">
-      <div class="row" style="align-items:center"><label class="btn pri" style="cursor:pointer">Upload Excel workbook (.xlsx)<input type="file" data-upload accept=".xlsx,.xls,.csv" hidden></label><span class="sub">A YAH indicator workbook (such as yah_1_6domain.xlsx) or the import template, as .xlsx, .xls or .csv.</span></div>
+      <div class="row" style="align-items:center"><label class="btn pri" style="cursor:pointer">Upload Excel workbook (.xlsx)<input type="file" data-upload accept=".xlsx,.xls,.csv" hidden></label><span class="sub">A YAH indicator workbook (such as YAH_updated_workbook_v3.xlsx) or the import template, as .xlsx, .xls or .csv.</span></div>
       <div class="row"><label class="f" style="min-width:260px;flex:1">Load into source<select class="in" id="impSrc">${src.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}<option value="__new" selected>+ New upload source (named after the file)</option></select></label>
       <button class="btn" data-act="tpl" style="align-self:flex-end">Download template (CSV)</button></div>
       <div class="drop" id="drop"><b>Drop an .xlsx, .xls or .csv file here</b><br>or <label style="color:var(--accent-d);font-weight:600;cursor:pointer;text-decoration:underline">choose a file<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label><br><span style="font-size:12px">Either the import template (indicator_id, numerator, denominator) or a YAH indicator workbook (INDICATOR, NUMERATOR, FIGURE, DENOMINATOR, FIGURE; rows matched by indicator name).</span></div>
       <div id="impPreview"></div></div>
-    <section><div class="sh"><div><h2>Workbooks for comparison</h2><div class="sub">Shown side by side on the dashboard’s Compare workbooks page (Admins and Data managers). The built-in ${esc(D.period)} workbook (${esc(D.source)}) is always included. Saved in this browser.</div></div></div>
+    <section><div class="sh"><div><h2>Workbooks for comparison</h2><div class="sub">Shown side by side on the dashboard’s Compare workbooks page (Admins and Data managers). The built-in ${esc(D.period)} workbook (${esc(D.source)}) is always included. Saved in this browser.${wbOld() ? ` <b>${wbOld()} workbook${wbOld() === 1 ? '' : 's'} imported on an earlier indicator list ${wbOld() === 1 ? 'is' : 'are'} hidden; import ${wbOld() === 1 ? 'it' : 'them'} again to compare.</b>` : ''}</div></div></div>
     <div class="tblwrap"><table><thead><tr><th>Period</th><th>File</th><th>Imported</th><th class="r">Indicators with figures</th><th>Actions</th></tr></thead><tbody>
     ${wbs.map(w => `<tr><td style="font-weight:700">${esc(w.label)}</td><td class="mono">${esc(w.file)}</td><td>${fmtT(w.at)}${w.by ? `<div class="sm">by ${esc(w.by)}</div>` : ''}</td><td class="r">${Object.values(w.rows).filter(r => r.num != null && r.den > 0).length} of ${IND.length}</td>
       <td><div class="row" style="gap:6px"><button class="btn sm" data-act="wb-ren" data-id="${w.id}">Rename</button>${hasYear(w.label) ? '' : '<span class="badge b-warn">No year: sorted last</span>'}<button class="btn sm danger" data-act="wb-del" data-id="${w.id}">Remove</button></div></td></tr>`).join('') || '<tr><td colspan="5" class="sub">None yet. Import a workbook with “Keep for workbook comparison” ticked and its period entered.</td></tr>'}
@@ -674,7 +688,7 @@ async function loadFile(file){
       if (keep && !hasYear(label)){ toast('Enter the period of this workbook, including the year (for example 2024 or 2024 Q2).'); $('#impLabel').focus(); return; }
       if (!doMap && !keep){ toast('Tick “Keep for workbook comparison”, or use Load and publish to dashboard.'); return; }
       if (doMap){ const maps = store.get('mappings', {}); usable.forEach(id => { maps[id] = {num:{src:sid, q:id}, den:{src:sid, q:id}}; }); store.set('mappings', maps); }
-      if (keep){ const l = wbList(); l.push({id:'wb-' + uid(), label, file:file.name, at:Date.now(), by:session().user, rows}); store.set('workbooks', l); }
+      if (keep){ const all = store.get('workbooks', []); all.push({id:'wb-' + uid(), rev:D.scorecard.rev, label, file:file.name, at:Date.now(), by:session().user, rows}); store.set('workbooks', all); }
       log('info', `${session().user} imported ${ids.length} rows from ${file.name}${doMap ? `, mapped ${usable.length} indicators to it` : ''}${keep ? `, kept as workbook “${label}”` : ''}.`);
       if (doMap) await syncPublish(null, {only:usable, file:file.name});
       else { render(); toast(`Kept ${file.name} for comparison as “${label}”. The dashboard is unchanged.`); }
@@ -903,13 +917,13 @@ document.addEventListener('click', async e => {
   if (act === 'sync-run'){ b.disabled = true; await runSync(); }
   if (act === 'sync-pub') await syncPublish(b);
   if (act === 'wb-del'){ const w = wbList().find(x => x.id === id);
-    confirmDlg(`Remove the workbook “${w.label}” from the comparison?`, () => { store.set('workbooks', wbList().filter(x => x.id !== id)); log('warn', `Workbook “${w.label}” removed from the comparison.`); render(); }); }
+    confirmDlg(`Remove the workbook “${w.label}” from the comparison?`, () => { store.set('workbooks', store.get('workbooks', []).filter(x => x.id !== id)); log('warn', `Workbook “${w.label}” removed from the comparison.`); render(); }); }
   if (act === 'wb-ren'){ const w = wbList().find(x => x.id === id);
     $('#dlgBody').innerHTML = `<h2>Rename workbook</h2><form id="wbRen" class="fgrid" style="grid-template-columns:1fr"><label class="f">Period, including the year (for example 2024 or 2024 Q2)<input class="in" name="l" required value="${esc(w.label)}"></label><div class="err" id="wberr" role="alert"></div>
       <div class="row" style="justify-content:flex-end"><button class="btn" type="button" data-close>Cancel</button><button class="btn pri" type="submit">Save</button></div></form>`;
     $('#dlg').showModal();
     $('#wbRen').onsubmit = e => { e.preventDefault(); const l = e.target.l.value.trim(); if (!hasYear(l)){ $('#wberr').textContent = 'Include the year, for example 2024.'; return; }
-      store.set('workbooks', wbList().map(x => x.id === id ? {...x, label:l} : x)); $('#dlg').close(); render(); }; }
+      store.set('workbooks', store.get('workbooks', []).map(x => x.id === id ? {...x, label:l} : x)); $('#dlg').close(); render(); }; }
   if (act === 'pub-sel'){ const st = store.get('staged', null), pub = store.get('published', {}), src = store.get('sources', []), maps = store.get('mappings', {});
     const ids = [...document.querySelectorAll('[data-pub]:checked')].map(c => c.dataset.pub); let n = 0;
     ids.forEach(k => { const r = st.rows.find(x => x.id === k); if (!r || !r.ok) return;
