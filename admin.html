@@ -7,11 +7,11 @@
 <meta name="claude:search" content="Admin console for a health scorecard dashboard. Sign in, register data sources such as DHIS2, KoboToolbox, ODK Central, Excel or CSV uploads, Google Sheets and REST APIs, map each indicator's numerator and denominator to a source, test connections, run a sync and publish values to the dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261216c">
-<script src="appearance.js?v=20261216c"></script>
-<script src="accounts.js?v=20261216c"></script>
-<script src="auth.js?v=20261216c"></script>
-<script src="scorecard.js?v=20261216c"></script>
+<link rel="stylesheet" href="styles.css?v=20261217a">
+<script src="appearance.js?v=20261217a"></script>
+<script src="accounts.js?v=20261217a"></script>
+<script src="auth.js?v=20261217a"></script>
+<script src="scorecard.js?v=20261217a"></script>
 <style>
 [hidden]{display:none!important}
 .login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
@@ -102,7 +102,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <div id="toast" class="toast" hidden role="status"></div>
 
-<script src="data.js?v=20261216c"></script>
+<script src="data.js?v=20261217a"></script>
 <script>
 {
 /* ---------------- auth (client-side, proof of concept) ---------------- */
@@ -751,7 +751,7 @@ PANES.scorecard = function(){
   const l = scAll(), s = scCur(), legacy = scStored().length - l.length;
   const old = legacy ? `<div class="notice sc-noprint" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between"><span>${legacy} older scorecard${legacy > 1 ? 's' : ''} made on an earlier indicator list ${legacy > 1 ? 'are' : 'is'} hidden (this build has ${D.scorecard.rows.length} indicators in ${Scorecard.areas(Scorecard.fromData(D, IND)).length} domains from ${esc(D.scorecard.file)}).</span><button class="btn sm danger" data-sa="legacy-del">Remove ${legacy > 1 ? 'them' : 'it'}</button></div>` : '';
   if (!s) return `${top}${old}<div class="panel" style="display:flex;flex-direction:column;gap:12px;align-items:flex-start"><h2 style="margin:0">No scorecards yet</h2>
-    <p class="sub" style="margin:0">The dashboard’s Scorecard page (admins only) shows the ${D.scorecard.rows.length} YAH scorecard indicators with the ${esc(D.period)} figures. Create a scorecard here to add earlier years, enter values or change sources, then tick “Show on the dashboard”.</p>
+    <p class="sub" style="margin:0">The dashboard’s Scorecard page (all signed-in users can view and download it) shows the ${D.scorecard.rows.length} YAH scorecard indicators with the ${esc(D.period)} figures. Create a scorecard here to add earlier years, enter values or change sources, then tick “Show on the dashboard”.</p>
     <button class="btn pri" data-sa="new">+ New scorecard</button></div>`;
   SC.id = s.id;
   return `${top}${old}
@@ -762,7 +762,7 @@ PANES.scorecard = function(){
     <label class="f">Green from (%)<input class="in" type="number" min="1" max="100" data-scs="green" value="${s.bands.green}"></label>
     <label class="f">Amber from (%)<input class="in" type="number" min="0" max="99" data-scs="amber" value="${s.bands.amber}"></label></div>
     <label class="row" style="gap:10px;margin-top:12px;flex-wrap:nowrap;font-size:14px"><input type="checkbox" data-scs="dashboard"${s.dashboard ? ' checked' : ''} style="width:20px;height:20px">
-      <span><b>Show on the dashboard</b> <span class="sub">· replaces the built-in ${esc(D.period)} scorecard on the dashboard’s Scorecard page (admins only). One scorecard at a time.</span></span></label></div>
+      <span><b>Show on the dashboard</b> <span class="sub">· replaces the built-in ${esc(D.period)} scorecard on the dashboard’s Scorecard page, seen by all signed-in users. One scorecard at a time.</span></span></label></div>
   <div class="sh sc-noprint"><div class="tabs" role="tablist"><button class="tab${SC.mode === 'view' ? ' on' : ''}" role="tab" data-sa="mode" data-m="view">Scorecard</button><button class="tab${SC.mode === 'edit' ? ' on' : ''}" role="tab" data-sa="mode" data-m="edit">Edit values</button></div>
     <div class="row"><button class="btn" data-sa="year-add">+ Add period</button><button class="btn" data-sa="csv">Export CSV</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" accept=".csv,text/csv" id="scFile" hidden></label><button class="btn" data-sa="print">Print / PDF</button></div></div>
   <section class="sc-print"><h2 class="sc-title">${esc(s.title)}</h2>${scLegend(s)}
