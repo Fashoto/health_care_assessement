@@ -7,12 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217f">
-<script src="appearance.js?v=20261217f"></script>
-<script src="accounts.js?v=20261217f"></script>
-<script src="auth.js?v=20261217f"></script>
-<script src="scorecard.js?v=20261217f"></script>
-<script src="reference.js?v=20261217f"></script>
+<link rel="stylesheet" href="styles.css?v=20261217g">
+<script src="appearance.js?v=20261217g"></script>
+<script src="accounts.js?v=20261217g"></script>
+<script src="auth.js?v=20261217g"></script>
+<script src="scorecard.js?v=20261217g"></script>
+<script src="reference.js?v=20261217g"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261217f"></script>
+<script src="data.js?v=20261217g"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -36,7 +36,8 @@ const rateBy = (rule, pct) => rule[0] === 'context' ? 'context' : rule[0] === 'h
 /* The build's own figures, kept before published values are applied (Compare workbooks page). */
 const BUILD = Object.fromEntries(BASE.map(i => [i.id, i.dummy ? {num:null, den:null} : {num:i.num, den:i.den}]));
 let OVR = {};
-try { OVR = JSON.parse(localStorage.getItem('ayp.published') || '{}'); } catch (e) { OVR = {}; }
+/* Published values are keyed by indicator id, so they are used only when they were made on this build's indicator list. */
+try { OVR = localStorage.getItem('ayp.dataRev') === JSON.stringify(D.scorecard.rev) ? JSON.parse(localStorage.getItem('ayp.published') || '{}') : {}; } catch (e) { OVR = {}; }
 let nOvr = 0;
 BASE.forEach(i => {
   const o = OVR[i.id];
@@ -108,7 +109,7 @@ function bullet(i){
     <span class="fill" style="width:${w}%;background:${ST[i.status].hex}"></span>
     ${ticks.filter(t => t < max).map(t => `<span class="tick" style="left:calc(${t/max*100}% - 1px)" title="Threshold ${t}%"></span>`).join('')}
     ${i.pct > max ? `<span class="over">▶</span>` : ''}</div>
-    <div class="scale"><span>0%</span>${ticks.length ? `<span>ticks at ${ticks.slice().sort((a,b)=>a-b).join('% and ')}%</span>` : ''}<span>${max}%</span></div>`;
+    <div class="scale"><span>0%</span>${ticks.length ? `<span>ticks at ${ticks.slice().sort((a,b)=>a-b).map(t => +t.toFixed(2)).join('% and ')}%</span>` : ''}<span>${max}%</span></div>`;
 }
 function indCard(i){
   return `<article class="card clk" id="card-${i.id}" data-open="ind:${i.id}" role="button" tabindex="0" aria-label="${esc(i.name)}: open breakdown"><span class="stripe" style="background:${ST[i.status].hex}"></span>
@@ -607,7 +608,7 @@ const CMP_OFF = new Set();
 const cmpYear = w => { const m = String(w.label).match(/(19|20)\d\d/); return m ? +m[0] : 9999; };
 function cmpBooks(){
   let l = []; try { l = JSON.parse(localStorage.getItem('ayp.workbooks') || '[]') || []; } catch (e) {}
-  return [{id:'build', label:String(D.period), file:D.source, builtIn:true, rows:BUILD}, ...l.filter(w => w && w.rows)]
+  return [{id:'build', label:String(D.period), file:D.source, builtIn:true, rows:BUILD}, ...l.filter(w => w && w.rows && w.rev === D.scorecard.rev)]
     .sort((a, b) => cmpYear(a) - cmpYear(b) || String(a.label).localeCompare(String(b.label), 'en', {numeric:true}));
 }
 /* Upload date and time of an imported workbook; the built-in one has none. */
@@ -663,7 +664,7 @@ function comparePage(){
 }
 function footer(){
   return `<div class="foot">Source: ${esc(D.source)} (all 6 domains); LGA boundaries: lga_15042026, Lagos State only. Values are numerator ÷ denominator × 100, recalculated from the workbook figures (its % column is not used).
-  Status bands come from the workbook’s band columns; where a row gives none, the Domain 1 scorecard band (&lt;50% · 50–79% · ≥80%) is applied and marked “scorecard default”. Values above 100% are flagged “Check data” rather than rated.</div>`;
+  Status bands come from the workbook’s three band columns (on track · needs attention · off track); a row with no bands is shown for context only and not rated. Values above 100% are flagged “Check data” rather than rated.</div>`;
 }
 
 /* ---------- mount ---------- */

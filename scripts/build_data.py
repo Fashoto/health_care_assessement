@@ -1,12 +1,13 @@
 """Build data.js for the Lagos AYP scorecard dashboard.
 
-Reads the combined YAH scorecard workbook (one sheet, all 6 domains: S/N, DOMAIN,
-INDICATOR, NUMERATOR, FIGURE, DENOMINATOR, FIGURE, % PERF, bands, Data Source, Comment),
+Reads the YAH scorecard workbook (the standard: YAH_updated_workbook_v3.xlsx, one sheet, all
+6 domains: S/N, DOMAIN, INDICATOR, NUMERATOR, figure, DENOMINATOR, figure, SCORE, the three
+band columns on track / needs attention / off track, Data Source, Comment),
 the HPV doses by LGA from the earlier DOM 1..DOM 6 workbook, and the national LGA
 boundary SQLite (Lagos State only), and writes ../data.js (window.SCORECARD = {...}).
 
 Usage:
-    python3 scripts/build_data.py [yah_1_6domain.xlsx] [lga_boundaries.sqlite] [hpv_by_lga.xlsx]
+    python3 scripts/build_data.py [YAH_updated_workbook_v3.xlsx] [lga_boundaries.sqlite] [hpv_by_lga.xlsx]
 """
 import json
 import re
@@ -18,51 +19,75 @@ import openpyxl
 
 ROOT = Path(__file__).resolve().parent.parent
 XLSX = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
-    "/Users/BusayoFashoto/Desktop/data_1226/yah_1_6domain.xlsx")
+    "/Users/BusayoFashoto/Desktop/repo/YAH_updated_workbook_v3.xlsx")
 GPKG = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(
     "/Users/BusayoFashoto/Desktop/4_april_26/4th_april_2026/boundary_data/lga_15042026.sqlite")
 # HPV doses by LGA (table under the indicators in sheet DOM 1 of the earlier workbook).
 HPV_XLSX = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(
     "/Users/BusayoFashoto/Desktop/repo/YAH SCORECARD INDICATORS (1) (1).xlsx")
 
-# Rating rules, one per indicator row in workbook order, grouped by domain.
-#   ("higher", good, fair): >= good is Good, >= fair is Fair, otherwise Poor
-#   ("lower",  good, fair): <  good is Good, <= fair is Fair, otherwise Poor
-#   ("context",)          : reported but not rated (no direction or target set)
-# `band` is the text shown to readers; `basis` says where the band came from.
-DOM1_BAND = ("higher", 80, 50)
-DEFAULT = ("higher", 80, 50)
-RULES = {
-    "DOM 1": [
-        (DOM1_BAND, "<50% · 50–79% · ≥80%", "sheet"),
-        (DOM1_BAND, "<50% · 50–79% · ≥80%", "sheet"),
-        (DOM1_BAND, "<50% · 50–79% · ≥80%", "sheet"),
-        (("lower", 5, 15), "<5% · 5–15% · >15%", "sheet"),
-        (("higher", 95, 70), "≥95% · 70–95% · <70%", "sheet"),
-        (("context",), "Reference: <10% · 10–15%", "sheet"),
-        (("higher", 95, 70), "≥95% · 70–95% · <70%", "sheet"),
-        (("lower", 5, 15), "<5% · 5–15% · >15%", "sheet"),
-        (("lower", 5, 15), "<5% · 5–15% · >15%", "sheet"),
-        (("lower", 5, 15), "<5% · 5–15% · >15%", "assumed"),
-    ],
-    "DOM 2": [
-        (DEFAULT, "<50% · 50–79% · ≥80%", "default"),
-        (DEFAULT, "<50% · 50–79% · ≥80%", "default"),
-        (("context",), "No target set", "none"),
-        (("higher", 75, 50), ">75% · 50–75% · <50%", "sheet"),
-    ],
-    "DOM 3": [(("higher", 75, 50), ">75% · 50–75% · <50%", "sheet")] * 7
-    + [(("lower", 5, 15), "<5% · 5–15% · >15%", "sheet"),
-       (("higher", 75, 50), ">75% · 50–75% · <50%", "sheet")],
-    "DOM 4": [
-        (("higher", 70, 31), "<30% · 31–69% · 70–100%", "sheet"),
-        (("higher", 70, 31), "<30% · 31–69% · 70–100%", "assumed"),
-    ],
-    "DOM 5": [(DEFAULT, "<50% · 50–79% · ≥80%", "default")] * 4
-    + [(("context",), "No target set", "none"),
-       (DEFAULT, "<50% · 50–79% · ≥80%", "default")],
-    "DOM 6": [(("higher", 80, 60), "20–50% · 60–70% · 80–100%", "sheet")],
-}
+# Rating bands come from the workbook itself: columns I (on track), J (needs attention) and
+# K (off track), e.g. "70-100" · "50-69" · "<50" (higher is better) or "<5" · "5-15%" · ">15"
+# (lower is better). A row with no bands is reported for context only (not rated).
+# The rule passed to the dashboard is
+#   ("higher", good, fair): >= good is on track, >= fair needs attention, otherwise off track
+#   ("lower",  good, fair): <  good is on track, <= fair needs attention, otherwise off track
+#   ("context",)          : reported but not rated
+C_GREEN, C_AMBER, C_RED = 8, 9, 10
+RANGE_RE = re.compile(r"^(<=|>=|<|>)?\s*(\d+(?:\.\d+)?)\s*%?\s*(?:-\s*(\d+(?:\.\d+)?)\s*%?)?$")
+
+
+def band_part(v):
+    """'70-100`' -> ('range', 70, 100); '<5' -> ('<', 5); None -> None."""
+    if v is None:
+        return None
+    t = re.sub(r"[`'\s]+", " ", str(v)).strip().replace("–", "-")
+    m = RANGE_RE.match(t)
+    if not m:
+        return None
+    op, a, b = m.group(1), float(m.group(2)), m.group(3)
+    if b is not None:
+        lo, hi = sorted((a, float(b)))
+        return ("range", lo, hi)
+    return (op or "=", a)
+
+
+def fmt_num(x):
+    return f"{x:g}"
+
+
+def fmt_part(p):
+    if p is None:
+        return "—"
+    if p[0] == "range":
+        return f"{fmt_num(p[1])}–{fmt_num(p[2])}%"
+    return f"{ {'<': '<', '>': '>', '<=': '≤', '>=': '≥', '=': ''}[p[0]] }{fmt_num(p[1])}%"
+
+
+def rule_from_bands(g, a, r):
+    """(rule, band text, basis) from the green, amber and red band cells."""
+    G, A, R = band_part(g), band_part(a), band_part(r)
+    if not G:
+        return ("context",), "No target set", "none"
+    text = " · ".join(fmt_part(x) for x in (G, A, R))
+    lower = G[0] in ("<", "<=") or (G[0] == "range" and A and A[0] == "range" and G[1] < A[1])
+    if lower:
+        good = G[1] if G[0] != "range" else G[2]
+        if R and R[0] in (">=",):
+            fair = R[1] - 1e-9          # off track from this value up
+        elif R and R[0] == ">":
+            fair = R[1]
+        elif R and R[0] == "range":
+            fair = R[1] - 1e-9
+        elif A:
+            fair = A[2] if A[0] == "range" else A[1]
+        else:
+            fair = good
+        return ("lower", good, round(fair, 9)), text, "sheet"
+    good = G[1]
+    fair = (A[1] if A[0] == "range" else A[1]) if A else good
+    return ("higher", good, fair), text, "sheet"
+
 
 # Domains in workbook order (column DOMAIN); the workbook's own names are kept.
 DOMAINS = [
@@ -74,7 +99,8 @@ DOMAINS = [
     ("DOM 6", "d6", "smile"),
 ]
 
-# Readable labels; the sheet wording is kept as `sheetName`.
+# Readable labels by indicator id (position within its domain in the workbook); the sheet
+# wording is kept as `sheetName`. Ids that are not listed use the sheet wording.
 SHORT = {
     "d1-1": "AYP (10–24) reached with SRH information",
     "d1-2": "AYP (10–24) reached with SRH services",
@@ -88,26 +114,34 @@ SHORT = {
     "d1-10": "TB positivity rate, adolescents",
     "d2-1": "Males 10–24 receiving contraception",
     "d2-2": "Females 10–24 using modern contraception",
-    "d2-3": "Adolescents (10–19) among all deliveries",
-    "d2-4": "Schools reached with menstrual hygiene education",
-    "d3-1": "AYP (10–24) receiving 4 ANC visits",
-    "d3-2": "Young mothers receiving PNC within 72 hrs",
-    "d3-3": "Sexual violence cases that are AYP (10–24)",
-    "d3-4": "Domestic violence cases that are AYP (10–24)",
-    "d3-5": "State facilities with YFS-trained providers",
-    "d3-6": "State facilities accessible to AYP living with disability",
-    "d3-7": "State facilities with youth-friendly corners",
-    "d3-8": "AYP pregnancy-related mortality",
-    "d3-9": "LGAs/LCDAs with functioning youth-friendly centres",
+    "d2-3": "Teenagers (15–19) who have ever been pregnant",
+    "d2-4": "Adolescents (10–19) among all deliveries",
+    "d2-5": "Schools reached with menstrual hygiene education",
+    "d3-1": "Adolescents (10–19) receiving 4 ANC visits",
+    "d3-2": "Sexual violence cases that are AYP (10–24)",
+    "d3-3": "Domestic violence cases that are adolescents (10–24)",
+    "d3-4": "State facilities with YFS-trained providers",
+    "d3-5": "State facilities accessible to AYP living with disability",
+    "d3-6": "State facilities with youth-friendly corners",
+    "d3-7": "Maternal deaths among adolescents (10–19)",
+    "d3-8": "LGAs/LCDAs with functioning youth-friendly centres",
     "d4-1": "Schools offering Family Life Health Education",
     "d4-2": "AYP who completed primary & secondary school",
+    "d4-3": "Out-of-school AYP reached with information",
     "d5-1": "National adolescent health policies domesticated",
     "d5-2": "State TWG meetings on adolescent & youth health held",
-    "d5-3": "LGAs that commemorated IAHW",
+    "d5-3": "LGAs/LCDAs that commemorated IAHW",
     "d5-4": "Pregnant teenagers (10–19) enrolled in LASHMA BHCPF",
-    "d5-5": "Share of health allocation going to AYP",
+    "d5-5": "Share of health allocation going to the AYP desk",
     "d5-6": "AYP annual operational plan implementation rate",
     "d6-1": "AYP with someone to talk to about problems",
+}
+# Sheet wording each label was written for: a workbook whose rows moved or changed falls
+# back to its own wording instead of showing a label for a different indicator.
+SHORT_CHECK = {
+    "d1-3": "hpv", "d1-10": "tb positivity", "d2-3": "pregnant teenagers", "d2-4": "deliveries",
+    "d2-5": "menstrual", "d3-1": "anc", "d3-2": "sexual violence", "d3-3": "domestic violence",
+    "d3-7": "maternal deaths", "d4-3": "out of school", "d5-4": "bhcpf", "d5-5": "allocation", "d6-1": "someone to talk",
 }
 
 # Column positions (0-based) in the combined sheet.
@@ -143,7 +177,7 @@ def read_rows(wb):
     """Indicator rows of the combined sheet, grouped by domain (name carried down column B)."""
     ws = wb.worksheets[0]
     hdr = [clean(c) for c in next(ws.iter_rows(max_row=1, values_only=True))]
-    assert hdr[C_IND] == "INDICATOR" and hdr[C_DOM] == "DOMAIN", hdr
+    assert hdr[C_IND] == "INDICATOR" and hdr[C_DOM] == "DOMAIN" and (hdr[C_NUML] or "").startswith("NUMERATOR"), hdr
     groups, dom = [], None
     for r in ws.iter_rows(min_row=2, values_only=True):
         r = list(r) + [None] * 14
@@ -164,9 +198,9 @@ def read_indicators(wb):
     out, names = [], []
     for (dname, found), (sheet, did, _) in zip(groups, DOMAINS):
         names.append(dname)
-        rules = RULES[sheet]
-        assert len(rules) == len(found), (dname, len(rules), len(found))
-        for k, (r, (rule, band, basis)) in enumerate(zip(found, rules)):
+        for k, r in enumerate(found):
+            iid = f"{did}-{k + 1}"
+            rule, band, basis = rule_from_bands(r[C_GREEN], r[C_AMBER], r[C_RED])
             numv, denv = r[C_NUM], r[C_DEN]
             n, d = num(numv), num(denv)
             note = None
@@ -177,9 +211,13 @@ def read_indicators(wb):
                 elif n is None:
                     note = "Numerator not reported."
                 elif d is None:
-                    note = f"Denominator not numeric (recorded as “{clean(denv)}”)." if denv else "Denominator not reported."
+                    note = (f"Denominator not numeric (recorded as “{clean(denv)}”)." if denv
+                            else f"Numerator {n:,.0f} reported; no denominator.")
                 else:
                     note = "Denominator is zero."
+                score = r[7]
+                if isinstance(score, (int, float)) and not isinstance(score, bool) and n is None and d is None:
+                    note += f" The workbook gives {score:g}% without a numerator and denominator, so it is not used."
             else:
                 pct = n / d * 100
                 status = rate(rule, pct)
@@ -189,11 +227,15 @@ def read_indicators(wb):
             src, com = clean(r[C_SRC]), clean(r[C_COM])
             if isinstance(src, str) and BAND_RE.match(src):
                 src = None
+            sheet_name = clean(r[C_IND])
+            short = SHORT.get(iid)
+            if short and iid in SHORT_CHECK and SHORT_CHECK[iid] not in sheet_name.lower():
+                short = None
             out.append({
-                "id": f"{did}-{k + 1}",
+                "id": iid,
                 "domain": did,
-                "name": SHORT.get(f"{did}-{k + 1}", clean(r[C_IND])),
-                "sheetName": clean(r[C_IND]),
+                "name": short or sheet_name,
+                "sheetName": sheet_name,
                 "numLabel": clean(r[C_NUML]),
                 "num": n,
                 "denLabel": clean(r[C_DENL]),
@@ -234,16 +276,15 @@ def read_hpv(wb):
 # ---- Placeholder records (flagged `dummy` in data.js, shown as "No Data") ----
 # Indicators the workbook leaves blank. They are recorded as 0 (numerator,
 # denominator and value) with status "nodata" until real figures arrive.
-DUMMY_STATE = {"d1-10", "d3-2", "d3-4", "d4-2", "d5-1", "d5-3", "d5-4"}
-# State-level only: policy, budget and planning measures have no LGA split.
-NO_LGA = {"d3-5", "d3-6", "d3-7", "d3-9", "d5-1", "d5-2", "d5-3", "d5-5", "d5-6"}
+# State-level only: facility counts, LGA counts, policy, budget and planning measures have no LGA split.
+NO_LGA = {"d3-4", "d3-5", "d3-6", "d3-8", "d4-3", "d5-1", "d5-2", "d5-3", "d5-4", "d5-5", "d5-6"}
 
 
 def add_dummy(indicators, hpv):
     keys = [h["key"] for h in hpv]
     for i in indicators:
         i["dummy"] = False
-        if i["status"] == "nodata" and i["id"] in DUMMY_STATE:
+        if i["status"] == "nodata":
             i.update(num=0, den=0, pct=0, dummy=True, status="nodata",
                      note=(i["note"] + " " if i["note"] else "") + "No data yet: recorded as 0.")
         i["lga"] = None
