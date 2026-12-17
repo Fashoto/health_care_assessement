@@ -19,7 +19,8 @@ import openpyxl
 
 ROOT = Path(__file__).resolve().parent.parent
 XLSX = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
-    "/Users/BusayoFashoto/Desktop/repo/YAH_updated_workbook_v3.xlsx")
+    "/Users/BusayoFashoto/Desktop/repo/YAH_Scorecard_review.xlsx")
+SHEET = "DOM 1-6 Combined"
 GPKG = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(
     "/Users/BusayoFashoto/Desktop/4_april_26/4th_april_2026/boundary_data/lga_15042026.sqlite")
 # HPV doses by LGA (table under the indicators in sheet DOM 1 of the earlier workbook).
@@ -72,7 +73,7 @@ def rule_from_bands(g, a, r):
     text = " · ".join(fmt_part(x) for x in (G, A, R))
     lower = G[0] in ("<", "<=") or (G[0] == "range" and A and A[0] == "range" and G[1] < A[1])
     if lower:
-        good = G[1] if G[0] != "range" else G[2]
+        good = G[2] + 1e-9 if G[0] == "range" else G[1] + 1e-9 if G[0] == "<=" else G[1]
         if R and R[0] in (">=",):
             fair = R[1] - 1e-9          # off track from this value up
         elif R and R[0] == ">":
@@ -83,7 +84,7 @@ def rule_from_bands(g, a, r):
             fair = A[2] if A[0] == "range" else A[1]
         else:
             fair = good
-        return ("lower", good, round(fair, 9)), text, "sheet"
+        return ("lower", round(good, 9), round(fair, 9)), text, "sheet"
     good = G[1]
     fair = (A[1] if A[0] == "range" else A[1]) if A else good
     return ("higher", good, fair), text, "sheet"
@@ -175,7 +176,7 @@ def rate(rule, pct):
 
 def read_rows(wb):
     """Indicator rows of the combined sheet, grouped by domain (name carried down column B)."""
-    ws = wb.worksheets[0]
+    ws = wb[SHEET] if SHEET in wb.sheetnames else wb.worksheets[0]
     hdr = [clean(c) for c in next(ws.iter_rows(max_row=1, values_only=True))]
     assert hdr[C_IND] == "INDICATOR" and hdr[C_DOM] == "DOMAIN" and (hdr[C_NUML] or "").startswith("NUMERATOR"), hdr
     groups, dom = [], None
@@ -250,6 +251,51 @@ def read_indicators(wb):
                 "note": note,
             })
     return out, names
+
+
+# ASKs (recommendations) and the indicators each one addresses, in ASKs-sheet order; [] = State-wide.
+ASK_IDS = [["d1-1", "d1-2", "d1-3", "d2-1", "d2-2"], ["d3-6", "d3-8"], [], ["d3-4"], ["d2-5", "d4-1"], ["d1-10"],
+           ["d3-1"], ["d3-5"], ["d5-1"], ["d5-3"], ["d5-6"], ["d6-1", "d3-2", "d3-3"]]
+
+
+def read_reference(wb, indicators):
+    """Definition, definition type and note for each indicator from the 'Reference Sheet' tab (same order as the data sheet)."""
+    if "Reference Sheet" not in wb.sheetnames:
+        return
+    rows = [r for r in wb["Reference Sheet"].iter_rows(min_row=3, values_only=True) if clean(r[1]) and clean(r[2])]
+    rows = [r for r in rows if clean(r[0]) not in ("KEY",) and clean(r[1]) != "Indicator"][:len(indicators)]
+    assert len(rows) == len(indicators), (len(rows), len(indicators))
+    codes = re.compile(r"\b(hiv|hbv|hcv|tb)\b")
+    dom_ref = [None]
+    for i, r in zip(indicators, rows):
+        # A reference row naming a different disease than the data row (e.g. HIV in the HCV slot) is a copy error: skip it.
+        if set(codes.findall(clean(r[1]).lower())) - set(codes.findall(i["sheetName"].lower())):
+            dom_ref[0] = clean(r[0]) or dom_ref[0]
+            i["refDomain"] = dom_ref[0]
+            print(f"  reference row “{clean(r[1])}” does not match {i['id']} ({i['sheetName']}); definition left blank")
+            continue
+        dom_ref[0] = clean(r[0]) or dom_ref[0]
+        i.update(refDomain=dom_ref[0], refName=clean(r[1]), refSrc=clean(r[5]), definition=clean(r[2]), refNum=clean(r[3]), refDen=clean(r[4]), defType=clean(r[6]), refNote=clean(r[7]))
+
+
+# Definitions supplied where the workbook's Reference Sheet only has a placeholder (agreed with the scorecard owner).
+DEF_FILL = {"d1-9": ("Percentage of adolescents tested for hepatitis C (anti-HCV antibody) who tested positive.",
+                     "WHO guidelines on hepatitis B and C testing. Lower is better.")}
+
+
+def fill_definitions(indicators):
+    for i in indicators:
+        if i["id"] in DEF_FILL and (not i.get("definition") or i["definition"].lower().startswith("claude")):
+            i["definition"], note = DEF_FILL[i["id"]]
+            i["refNote"] = note
+
+
+def read_asks(wb):
+    if "ASKs" not in wb.sheetnames:
+        return []
+    texts = [clean(r[0]) for r in wb["ASKs"].iter_rows(min_row=3, values_only=True) if clean(r[0])]
+    assert len(texts) == len(ASK_IDS), len(texts)
+    return [{"text": t, "ids": ids} for t, ids in zip(texts, ASK_IDS)]
 
 
 def read_hpv(wb):
@@ -339,6 +385,8 @@ def main():
     hpv = read_hpv(openpyxl.load_workbook(HPV_XLSX, data_only=True))
     geo = read_geo(hpv)
     add_dummy(indicators, hpv)
+    read_reference(wb, indicators)
+    fill_definitions(indicators)
     data = {
         "title": "Lagos State Adolescent & Young People Health Scorecard",
         "period": "2025",
@@ -346,6 +394,7 @@ def main():
         "proofOfConcept": True,
         "domains": [{"id": did, "sheet": s, "name": n, "icon": ic} for (s, did, ic), n in zip(DOMAINS, names)],
         "indicators": indicators,
+        "asks": read_asks(wb),
         "hpv": hpv,
         "lgas": geo,
     }

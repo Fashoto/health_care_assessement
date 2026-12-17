@@ -19,6 +19,8 @@ window.AYP_REF = {
     ['Value (percent)', 'Numerator ÷ denominator × 100, recalculated from the reported figures.'],
     ['Rating band', 'The thresholds that decide whether a value is On track, Needs attention or Off track on the dashboard. Each indicator has its own band, taken from the workbook’s three band columns; an indicator with no band is shown for context only and not rated.'],
     ['Score matrix', 'The colours on the Scorecard page: Green 61–100%, Amber 35–60%, Red below 35%, grey for no information.'],
+    ['Definition type', 'Where an indicator’s definition comes from (Reference Sheet of the scorecard workbook): Global = defined or adapted from a global standard (WHO, UNAIDS, UNESCO and others); National = defined in Nigerian national policy, guidelines or systems; State = no global or national standard found, defined by Lagos State.'],
+    ['ASKs', 'The scorecard’s recommended actions for Lagos State agencies, from the workbook’s ASKs sheet. They appear in the auto summaries and in each related indicator’s Explain window.'],
     ['Lower is better', 'Indicators such as positivity rates and maternal deaths among adolescents, where a smaller value is the better result.'],
     ['Context indicator', 'A percentage reported for information without a target (Context only), so it is not rated.'],
     ['No Data', 'The workbook has no usable figure. The indicator is recorded as 0 and is not rated until real figures arrive.'],

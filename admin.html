@@ -7,11 +7,11 @@
 <meta name="claude:search" content="Admin console for a health scorecard dashboard. Sign in, register data sources such as DHIS2, KoboToolbox, ODK Central, Excel or CSV uploads, Google Sheets and REST APIs, map each indicator's numerator and denominator to a source, test connections, run a sync and publish values to the dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217g">
-<script src="appearance.js?v=20261217g"></script>
-<script src="accounts.js?v=20261217g"></script>
-<script src="auth.js?v=20261217g"></script>
-<script src="scorecard.js?v=20261217g"></script>
+<link rel="stylesheet" href="styles.css?v=20261217h">
+<script src="appearance.js?v=20261217h"></script>
+<script src="accounts.js?v=20261217h"></script>
+<script src="auth.js?v=20261217h"></script>
+<script src="scorecard.js?v=20261217h"></script>
 <style>
 [hidden]{display:none!important}
 .login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
@@ -101,7 +101,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <div id="toast" class="toast" hidden role="status"></div>
 
-<script src="data.js?v=20261217g"></script>
+<script src="data.js?v=20261217h"></script>
 <script>
 {
 /* ---------------- auth (client-side, proof of concept) ---------------- */
@@ -419,7 +419,7 @@ const PANES = {
   import(){
     const up = store.get('uploads', {}), src = store.get('sources', []).filter(s => s.type === 'file'), wbs = wbList();
     return `<div class="panel" style="display:flex;flex-direction:column;gap:14px">
-      <div class="row" style="align-items:center"><label class="btn pri" style="cursor:pointer">Upload Excel workbook (.xlsx)<input type="file" data-upload accept=".xlsx,.xls,.csv" hidden></label><span class="sub">A YAH indicator workbook (such as YAH_updated_workbook_v3.xlsx) or the import template, as .xlsx, .xls or .csv.</span></div>
+      <div class="row" style="align-items:center"><label class="btn pri" style="cursor:pointer">Upload Excel workbook (.xlsx)<input type="file" data-upload accept=".xlsx,.xls,.csv" hidden></label><span class="sub">A YAH indicator workbook (such as YAH_Scorecard_review.xlsx) or the import template, as .xlsx, .xls or .csv.</span></div>
       <div class="row"><label class="f" style="min-width:260px;flex:1">Load into source<select class="in" id="impSrc">${src.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}<option value="__new" selected>+ New upload source (named after the file)</option></select></label>
       <button class="btn" data-act="tpl" style="align-self:flex-end">Download template (CSV)</button></div>
       <div class="drop" id="drop"><b>Drop an .xlsx, .xls or .csv file here</b><br>or <label style="color:var(--accent-d);font-weight:600;cursor:pointer;text-decoration:underline">choose a file<input type="file" id="file" accept=".xlsx,.xls,.csv" hidden></label><br><span style="font-size:12px">Either the import template (indicator_id, numerator, denominator) or a YAH indicator workbook (INDICATOR, NUMERATOR, FIGURE, DENOMINATOR, FIGURE; rows matched by indicator name).</span></div>
