@@ -7,11 +7,11 @@
 <meta name="claude:search" content="Admin console for a health scorecard dashboard. Sign in, register data sources such as DHIS2, KoboToolbox, ODK Central, Excel or CSV uploads, Google Sheets and REST APIs, map each indicator's numerator and denominator to a source, test connections, run a sync and publish values to the dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217a">
-<script src="appearance.js?v=20261217a"></script>
-<script src="accounts.js?v=20261217a"></script>
-<script src="auth.js?v=20261217a"></script>
-<script src="scorecard.js?v=20261217a"></script>
+<link rel="stylesheet" href="styles.css?v=20261217c">
+<script src="appearance.js?v=20261217c"></script>
+<script src="accounts.js?v=20261217c"></script>
+<script src="auth.js?v=20261217c"></script>
+<script src="scorecard.js?v=20261217c"></script>
 <style>
 [hidden]{display:none!important}
 .login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
@@ -102,7 +102,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <div id="toast" class="toast" hidden role="status"></div>
 
-<script src="data.js?v=20261217a"></script>
+<script src="data.js?v=20261217c"></script>
 <script>
 {
 /* ---------------- auth (client-side, proof of concept) ---------------- */
@@ -547,7 +547,7 @@ function feed(){
     indicators:IND.map(i => { const p = pub[i.id], num = p ? p.num : i.num, den = p ? p.den : i.den;
       return {id:i.id, domain:DOMS.find(d => d.id === i.domain).name, name:i.name, numerator:num, denominator:den,
         value_pct: num != null && den ? +(num / den * 100).toFixed(3) : null, bands:i.band,
-        origin: p ? 'published' : i.dummy ? 'No Data' : 'workbook', source: p ? p.source : i.source}; })};
+        origin: p ? 'published' : i.dummy ? 'No Data' : 'workbook', source: i.source, published_from: p ? p.source : null}; })};
 }
 
 /* ---------------- source dialog ---------------- */
@@ -685,7 +685,7 @@ const scStored = () => store.get('scorecards', []);
 const scAll = () => scStored().filter(s => Scorecard.current(D, s));
 const scCur = () => { const l = scAll(); return l.find(s => s.id === SC.id) || l[0] || null; };
 function scPut(s){ s.updated = Date.now(); const l = scStored(), ix = l.findIndex(x => x.id === s.id); if (ix < 0) l.push(s); else l[ix] = s; store.set('scorecards', l); SC.id = s.id; }
-const pubInd = () => { const pub = store.get('published', {}); return IND.map(i => { const p = pub[i.id]; return p && p.den > 0 ? {...i, num:p.num, den:p.den, dummy:false, status:'ok', source:p.source || i.source} : i; }); };
+const pubInd = () => { const pub = store.get('published', {}); return IND.map(i => { const p = pub[i.id]; return p && p.den > 0 ? {...i, num:p.num, den:p.den, dummy:false, status:'ok'} : i; }); };
 function scMake(title){
   const w = Scorecard.fromData(D, pubInd());
   return {...w, id:'sc-' + uid(), title, wb:true, builtIn:false, created:Date.now()};

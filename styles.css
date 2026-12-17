@@ -288,6 +288,8 @@ select,input,textarea{max-width:100%}
 .xbtn:hover{background:var(--soft);border-color:var(--accent)}
 .btn-o.sm{min-height:40px;padding:0 14px;font-size:14px;border-radius:12px}
 .btn-o[hidden]{display:none}
+#autoSum[hidden]{display:none}
+#autoSum{gap:4px}
 .cx{align-self:flex-start;margin-top:auto;padding-top:12px;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--accent-d)}
 .card.clk:hover .cx{text-decoration:underline}
 section.xp{position:fixed;inset:0;z-index:35;background:var(--bg);padding:22px 28px 32px;overflow:auto}
