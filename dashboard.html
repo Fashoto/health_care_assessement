@@ -7,12 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217c">
-<script src="appearance.js?v=20261217c"></script>
-<script src="accounts.js?v=20261217c"></script>
-<script src="auth.js?v=20261217c"></script>
-<script src="scorecard.js?v=20261217c"></script>
-<script src="reference.js?v=20261217c"></script>
+<link rel="stylesheet" href="styles.css?v=20261217d">
+<script src="appearance.js?v=20261217d"></script>
+<script src="accounts.js?v=20261217d"></script>
+<script src="auth.js?v=20261217d"></script>
+<script src="scorecard.js?v=20261217d"></script>
+<script src="reference.js?v=20261217d"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261217c"></script>
+<script src="data.js?v=20261217d"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -414,11 +414,74 @@ function autoSummary(){
     c.nodata ? `Filling the ${c.nodata} blank ${c.nodata === 1 ? 'record' : 'records'} would make the score cover all ${IND.length} indicators.` : ''].filter(Boolean).join(' ')]);
   return paras;
 }
-function autoSummaryBox(){
-  return `<section id="autoSum" class="insights" hidden aria-live="polite"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+/* Summary for one domain, written as narrative: score and standing, what works, what falls short, data gaps, priorities. Bands are left out. */
+function domainSummary(d){
+  const where = FILTER.lga ? `${LGAN[FILTER.lga]} LGA` : 'Lagos State';
+  const l = domInd(d.id), k = count(l), rated = k.good + k.fair + k.poor, score = scoreOf(k), overall = scoreOf(count(IND));
+  const nm = i => esc(/^[A-Z][a-z]/.test(i.name) ? i.name.charAt(0).toLowerCase() + i.name.slice(1) : i.name);
+  const Nm = i => esc(i.name.charAt(0).toUpperCase() + i.name.slice(1));
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const words = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], w = n => words[n] ?? String(n);
+  const list = a => a.length < 2 ? a.join('') : a.length === 2 ? `${a[0]} and ${a[1]}` : `${a.slice(0, -1).join('; ')}; and ${a.at(-1)}`;
+  const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  /* items: [[indicator, [singular phrase, plural phrase]]]; indicators sharing a phrase are named together */
+  const grouped = items => { const g = []; items.forEach(([i, ph]) => { const x = g.find(y => y.ph[0] === ph[0]); if (x) x.l.push(i); else g.push({ph, l:[i]}); });
+    return cap(g.map(x => `${list(x.l.map(i => `${nm(i)} (${fmtP(i.pct)})`))} ${x.l.length === 1 ? x.ph[0] : x.ph[1]}`).join('; ')); };
+  const all = DOMS.map(x => ({x, s:scoreOf(count(domInd(x.id)))})).filter(r => r.s != null);
+  const rank = score == null ? null : all.filter(r => r.s > score).length + 1, tied = score == null ? 0 : all.filter(r => r.s === score).length - 1;
+  const ord = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th','st','nd','rd'][n % 10] || 'th'}`;
+  const good = l.filter(i => i.status === 'good').sort((a, b) => ratio(b) - ratio(a));
+  const off = l.filter(i => i.status === 'poor').sort((a, b) => ratio(a) - ratio(b)), fair = l.filter(i => i.status === 'fair');
+  const nod = l.filter(i => i.status === 'nodata'), chk = l.filter(i => i.status === 'check'), ctx = l.filter(i => i.status === 'context');
+  const paras = [];
+  /* overall standing */
+  let o = `${esc(d.name)} covers ${plural(l.length, 'indicator', 'indicators')} for ${where} in ${esc(D.period)}. `;
+  if (score == null) o += `None of them can be rated yet, so the domain has no score and its performance cannot be judged from this workbook.`;
+  else {
+    const standing = tied ? `joint ${rank === 1 ? 'top' : ord(rank)} of ${all.length} domains` : rank === 1 ? `the strongest of ${all.length} domains` : rank === all.length ? `the weakest of ${all.length} domains` : `${ord(rank)} of ${all.length} domains`;
+    o += `It scores <b>${score} out of 100</b>, ${standing}${overall != null && score !== overall ? `, and ${score > overall ? 'above' : 'below'} the scorecard’s overall score of ${overall}` : ''}. `;
+    const allAre = st => rated === 1 ? `Its one rated indicator is ${st}. ` : rated === 2 ? `Both rated indicators are ${st}. ` : `All ${w(rated)} rated indicators are ${st}. `;
+    o += rated === k.good ? allAre('on track') : rated === k.poor ? allAre('off track')
+      : `Of the ${w(rated)} indicators that can be rated, ${w(k.good)} ${k.good === 1 ? 'is' : 'are'} on track, ${w(k.fair)} need${k.fair === 1 ? 's' : ''} attention and ${w(k.poor)} ${k.poor === 1 ? 'is' : 'are'} off track. `;
+    o += score >= 61 ? 'This is an area of relative strength for adolescent and youth health in the state.' : score >= 35 ? 'Performance is mixed: some areas are working while others lag behind.' : 'This is one of the areas most in need of attention.';
+    if (rated * 2 <= l.length) o += ` The score rests on only ${w(rated)} of the ${w(l.length)} indicators, so it should be read with caution.`;
+  }
+  paras.push(['Overall', o]);
+  /* what is working */
+  const goodPh = i => i.rule[0] === 'lower' ? (ratio(i) >= 2 ? ['is low, well inside its target', 'are low, well inside their targets'] : ['is low enough to be on track', 'are low enough to be on track'])
+    : ratio(i) >= 1.2 ? ['is comfortably above its target', 'are comfortably above their targets'] : ['meets its target', 'meet their targets'];
+  if (good.length) paras.push(['What is working', `${good.length === 1 ? 'One indicator is on track' : `${cap(w(good.length))} indicators are on track`}. ${grouped(good.map(i => [i, goodPh(i)]))}.`]);
+  const offPh = i => { if (i.rule[0] === 'lower') return ['is too high', 'are too high']; const r = ratio(i);
+    return r < 0.1 ? ['is a very long way from its target', 'are a very long way from their targets'] : r < 0.4 ? ['is far short of its target', 'are far short of their targets']
+      : r < 0.75 ? ['is well short of its target', 'are well short of their targets'] : ['is short of its target', 'are short of their targets']; };
+  const sh = [];
+  if (off.length) sh.push(`${off.length === 1 ? 'One indicator is off track' : `${cap(w(off.length))} indicators are off track, furthest behind first`}. ${grouped(off.map(i => [i, offPh(i)]))}.`);
+  if (fair.length) sh.push(`${grouped(fair.map(i => [i, ['is closer to its target but not there yet', 'are closer to their targets but not there yet']]))}.`);
+  if (sh.length) paras.push(['Where it falls short', sh.join(' ')]);
+  /* completeness of the picture */
+  const dq = [];
+  if (nod.length) dq.push(`${nod.length === 1 ? 'One indicator has' : `${Nm({name:w(nod.length)})} indicators have`} no data in the workbook (${list(nod.map(nm))}), so ${nod.length === 1 ? 'it is' : 'they are'} not reflected in the score.`);
+  if (chk.length) dq.push(`${cap(list(chk.map(i => `${nm(i)} reads ${fmtP(i.pct)}`)))}, above 100%, which usually means the numerator and denominator cover different populations; ${chk.length === 1 ? 'it' : 'they'} should be checked at source before use.`);
+  if (ctx.length) dq.push(`${grouped(ctx.map(i => [i, ['is reported for context only, as no target has been set', 'are reported for context only, as no targets have been set']]))}.`);
+  if (dq.length) paras.push([nod.length || chk.length ? 'Gaps in the picture' : 'Context', dq.join(' ')]);
+  /* priorities */
+  const pr = [];
+  if (off.length){ const lift = scoreOf({...k, good:k.good + 1, poor:k.poor - 1});
+    pr.push(off.length === 1 ? `Closing the gap on ${nm(off[0])} should come first; bringing it on track would lift the domain score from ${score} to ${lift}.`
+      : `Closing the gap on ${list(off.slice(0, 2).map(nm))} should come first; bringing any one off-track indicator on track would lift the domain score from ${score} to ${lift}.`); }
+  if (nod.length) pr.push(`Collecting the missing ${nod.length === 1 ? 'figure' : 'figures'} would give a fuller picture of the domain.`);
+  if (chk.length) pr.push(`Confirming the ${chk.length === 1 ? 'value' : 'values'} above 100% would make the score more reliable.`);
+  if (!pr.length && good.length) pr.push('Keep the indicators on track and keep reporting them each period.');
+  if (pr.length) paras.push(['Priorities', pr.join(' ')]);
+  return paras;
+}
+/* Show/hide button and panel; id makes each page's panel separate. */
+const autoSumBtn = id => `<div class="row-btns" style="justify-content:flex-end"><button class="btn-o" data-autosum="${id}" aria-expanded="false" aria-controls="${id}">${ico('spark',16)} <span>Show auto summary</span></button></div>`;
+function autoSummaryBox(id, paras){
+  return `<section id="${id}" class="insights autosum" hidden aria-live="polite"><div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
     <div><b>${ico('spark',15)} Automatic summary</b> <span class="sub">· written from the figures on this page (rule-based, not an AI model)</span></div>
-    <div class="row-btns"><button class="btn-o sm" data-autosum-copy>Copy text</button><button class="btn-o sm" data-autosum>${ico('x',14)} Hide</button></div></div>
-    ${autoSummary().map(([h, t]) => `<p style="margin:8px 0 0;line-height:1.5"><b>${h}.</b> ${t}</p>`).join('')}</section>`;
+    <div class="row-btns"><button class="btn-o sm" data-autosum-copy="${id}">Copy text</button><button class="btn-o sm" data-autosum="${id}">${ico('x',14)} Hide</button></div></div>
+    ${paras.map(([h, t]) => `<p style="margin:8px 0 0;line-height:1.5"><b>${h}.</b> ${t}</p>`).join('')}</section>`;
 }
 function summaryPage(){
   const c = count(IND), rated = c.good + c.fair + c.poor, withData = IND.length - c.nodata;
@@ -437,8 +500,8 @@ function summaryPage(){
   const other = k => k.check + k.context;
   return `<main id="pg-summary" hidden>
   ${header('Scorecard summary', `Lagos State · adolescents and young people aged 10–24 · ${D.period} · ${IND.length} indicators across 6 domains`, 'grid', ins)}
-  <div class="row-btns" style="justify-content:flex-end"><button class="btn-o" data-autosum aria-expanded="false" aria-controls="autoSum">${ico('spark',16)} <span>Show auto summary</span></button></div>
-  ${autoSummaryBox()}
+  ${autoSumBtn('autoSum')}
+  ${autoSummaryBox('autoSum', autoSummary())}
   <section class="xp-able"><div class="sh"><div><h2>Headlines</h2><div class="sub">Status counts across all six domains. Click a card to open its breakdown.</div></div>${xpTools('kpi:score')}</div>
   <div class="grid g-kpi">
     ${kpi('Scorecard score', `${overall}<span style="font-size:16px;color:var(--muted);font-weight:700"> /100</span>`, 'On track = 100, needs attention = 50, off track = 0', 'var(--accent)', 'var(--acc-t)', 'grid', 'kpi:score')}
@@ -476,6 +539,8 @@ function domainPage(d){
   if (gaps.length) ins.push(`${gaps.length} indicator${gaps.length>1?'s have':' has'} no real figures yet (No Data, shown as 0).`);
   return `<main id="pg-${d.id}" hidden>
   ${header(`Domain ${domNo(d.id)} · ${esc(d.name)}`, `Lagos State · ${D.period} · ${l.length} indicator${l.length>1?'s':''} · ${l.length - gaps.length} with real figures`, d.icon, ins)}
+  ${autoSumBtn('autoSum-' + d.id)}
+  ${autoSummaryBox('autoSum-' + d.id, domainSummary(d))}
   ${gaps.length ? `<div class="notice"><b>Awaiting data</b> · these indicators have no usable figures in the workbook; they show 0 (No Data) until real data arrives.<div>${gaps.map(i => `<span class="tag" title="${esc(i.note)}">${esc(i.name)}</span>`).join('')}</div></div>` : ''}
   <section class="xp-able"><div class="sh"><div><h2>Indicators</h2><div class="sub">Bar colour shows status; dark ticks mark the band thresholds. Click a card for its LGA breakdown.</div></div><div style="min-width:260px;flex:0 1 360px">${segBar(l)}</div>${xpTools('')}</div>
   <div class="grid g-card">${l.map(indCard).join('')}</div></section>
@@ -653,9 +718,13 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-sc-print]')){ const t = document.title; document.title = `Lagos AYP Scorecard - Scorecard ${D.period}`; print(); document.title = t; return; }
   if (e.target.closest('[data-cmp-csv]')){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + cmpCsv()], {type:'text/csv'})); a.download = 'ayp_workbook_comparison.csv'; document.body.appendChild(a); a.click(); a.remove(); return; }
   if (e.target.closest('[data-rf-pdf]')){ const t = document.title; document.title = `Lagos AYP Scorecard - Reference sheet ${D.period}`; print(); document.title = t; return; }
-  if (e.target.closest('[data-autosum]')){ const box = $('#autoSum'), open = box.hidden; box.hidden = !open; document.querySelectorAll('[data-autosum][aria-expanded]').forEach(b => { b.setAttribute('aria-expanded', open); b.querySelector('span').textContent = open ? 'Hide auto summary' : 'Show auto summary'; }); if (open) box.scrollIntoView({block:'nearest', behavior:'smooth'}); return; }
-  if (e.target.closest('[data-autosum-copy]')){ const b = e.target.closest('[data-autosum-copy]'), t = [...$('#autoSum').querySelectorAll('p')].map(p => p.textContent).join('\n\n');
-    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy text', 1500); }, () => { b.textContent = 'Copy failed'; }); return; }
+  const as = e.target.closest('[data-autosum]');
+  if (as){ const id = as.dataset.autosum, box = document.getElementById(id), open = box.hidden; box.hidden = !open;
+    document.querySelectorAll(`[data-autosum="${id}"][aria-expanded]`).forEach(b => { b.setAttribute('aria-expanded', open); b.querySelector('span').textContent = open ? 'Hide auto summary' : 'Show auto summary'; });
+    if (open) box.scrollIntoView({block:'nearest', behavior:'smooth'}); return; }
+  const cp = e.target.closest('[data-autosum-copy]');
+  if (cp){ const t = [...document.getElementById(cp.dataset.autosumCopy).querySelectorAll('p')].map(p => p.textContent).join('\n\n');
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { cp.textContent = 'Copied'; setTimeout(() => cp.textContent = 'Copy text', 1500); }, () => { cp.textContent = 'Copy failed'; }); return; }
   if (e.target.closest('[data-flt-clear]')){ FILTER.lga = ''; saveFilter(); mount(true); return; }
   const o = e.target.closest('[data-open]'); if (o){ openBreakdown(o.dataset.open); return; }
   const t = e.target.closest('[data-toggle]');
