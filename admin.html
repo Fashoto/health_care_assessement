@@ -7,11 +7,11 @@
 <meta name="claude:search" content="Admin console for a health scorecard dashboard. Sign in, register data sources such as DHIS2, KoboToolbox, ODK Central, Excel or CSV uploads, Google Sheets and REST APIs, map each indicator's numerator and denominator to a source, test connections, run a sync and publish values to the dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217d">
-<script src="appearance.js?v=20261217d"></script>
-<script src="accounts.js?v=20261217d"></script>
-<script src="auth.js?v=20261217d"></script>
-<script src="scorecard.js?v=20261217d"></script>
+<link rel="stylesheet" href="styles.css?v=20261217f">
+<script src="appearance.js?v=20261217f"></script>
+<script src="accounts.js?v=20261217f"></script>
+<script src="auth.js?v=20261217f"></script>
+<script src="scorecard.js?v=20261217f"></script>
 <style>
 [hidden]{display:none!important}
 .login{min-height:calc(100vh / var(--z));display:flex;align-items:center;justify-content:center;padding:24px;background:var(--nav)}
@@ -86,12 +86,11 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
     <div class="brand">AYP Scorecard</div><div class="brand-sub">Admin console · Lagos State</div>
     <a class="nv" href="#overview" data-nav="overview"><span class="n">1</span><span>Overview</span></a>
     <a class="nv" href="#data" data-nav="data"><span class="n">2</span><span>Data &amp; import</span></a>
-    <a class="nv" href="#sync" data-nav="sync"><span class="n">3</span><span>Sync &amp; publish</span></a>
-    <a class="nv" href="#scorecard" data-nav="scorecard"><span class="n">4</span><span>Scorecard builder</span></a>
-    <a class="nv" href="#api" data-nav="api"><span class="n">5</span><span>Data API</span></a>
-    <a class="nv" href="#log" data-nav="log"><span class="n">6</span><span>Activity log</span></a>
-    <a class="nv" href="#settings" data-nav="settings"><span class="n">7</span><span>Settings</span></a>
-    <a class="nv" href="#users" data-nav="users" id="navUsers"><span class="n">8</span><span>Users</span></a>
+    <a class="nv" href="#scorecard" data-nav="scorecard"><span class="n">3</span><span>Scorecard builder</span></a>
+    <a class="nv" href="#api" data-nav="api"><span class="n">4</span><span>Data API</span></a>
+    <a class="nv" href="#log" data-nav="log"><span class="n">5</span><span>Activity log</span></a>
+    <a class="nv" href="#settings" data-nav="settings"><span class="n">6</span><span>Settings</span></a>
+    <a class="nv" href="#users" data-nav="users" id="navUsers"><span class="n">7</span><span>Users</span></a>
     <div class="nav-sep">Go to</div>
     <a class="nv" href="dashboard.html"><span class="n">←</span><span>Dashboard</span></a><a class="nv" href="index.html"><span class="n">⌂</span><span>Home</span></a>
     <div class="nav-foot"><span id="who"></span><br><button class="btn sm" id="signout" style="margin-top:8px;background:transparent;color:var(--nav-ink);border-color:rgba(255,255,255,.25)">Sign out</button></div>
@@ -102,7 +101,7 @@ td .in{min-height:36px;font-size:13px;border-radius:9px}
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <div id="toast" class="toast" hidden role="status"></div>
 
-<script src="data.js?v=20261217d"></script>
+<script src="data.js?v=20261217f"></script>
 <script>
 {
 /* ---------------- auth (client-side, proof of concept) ---------------- */
@@ -119,7 +118,7 @@ const store = {
 const D = window.SCORECARD, IND = D.indicators, DOMS = D.domains;
 const domNo = id => DOMS.findIndex(d => d.id === id) + 1;
 function log(level, msg){ const l = store.get('log', []); l.unshift({at:Date.now(), level, msg}); store.set('log', l.slice(0, 500)); }
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, 4200); }
+function toast(msg){ const t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => t.hidden = true, Math.max(4200, String(msg).length * 70)); }
 const fmtN = n => n == null || n === '' ? '—' : Number(n).toLocaleString('en-GB', {maximumFractionDigits: 2});
 const fmtT = t => t ? new Date(t).toLocaleString('en-GB', {day:'2-digit', month:'short', year:'numeric', hour:'2-digit', minute:'2-digit'}) : '—';
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -165,7 +164,8 @@ function seed(){
   IND.forEach(i => { if (!i.dummy && i.num != null && i.den != null) rows[i.id] = {num:i.num, den:i.den}; });
   store.set('uploads', {'src-workbook': {file:D.source, at:Date.now(), rows}});
   const maps = {};
-  IND.forEach(i => maps[i.id] = {num:{src:'src-workbook', q:i.id}, den:{src:'src-workbook', q:i.id}});
+  /* Only indicators with figures are mapped to the built-in workbook; blank ones stay unmapped until a file supplies them. */
+  IND.forEach(i => { if (rows[i.id]) maps[i.id] = {num:{src:'src-workbook', q:i.id}, den:{src:'src-workbook', q:i.id}}; });
   store.set('mappings', maps);
   store.set('settings', {period:D.period, ou:'', timeout:15});
   store.set('seeded', true);
@@ -343,7 +343,7 @@ const secNote = `<div class="notice poc"><b>Proof of concept</b> · settings, cr
 /* ---------------- panes ---------------- */
 /* Data & import page state; #sources, #mapping and #import open its tabs. */
 const DATA = {tab:'services'};
-const DATA_ALIAS = {sources:'services', mapping:'mapping', import:'import', data:null};
+const DATA_ALIAS = {sources:'services', mapping:'mapping', import:'import', sync:'results', data:null};
 const mappedOk = m => !!(m && m.num && m.num.src && m.num.q && m.den && m.den.src && m.den.q);
 /* Workbooks kept for the dashboard's Compare workbooks page: [{id, label, file, at, by, rows:{indicatorId:{num, den}}}]. */
 const wbList = () => store.get('workbooks', []);
@@ -423,20 +423,21 @@ const PANES = {
   data(){
     const tabs = [['services', 'sources', 'Data services', 'Browse connectors and connect a source to this project.'],
       ['mapping', 'mapping', 'Indicator mapping', 'Where each numerator and denominator comes from. Changes save automatically.'],
-      ['import', 'import', 'Import Excel / CSV', 'Upload a workbook or the template; its indicators can be mapped to it and kept for comparison.']];
+      ['import', 'import', 'Import Excel / CSV', 'Upload a workbook or the template; its indicators can be mapped to it and kept for comparison.'],
+      ['results', 'sync', 'Sync results', 'Sync without publishing to review the values first, publish selected rows, or unpublish.']];
     const t = tabs.find(x => x[0] === DATA.tab) || tabs[0], maps = store.get('mappings', {}), lp = store.get('lastPublish', null);
     const mapped = IND.filter(i => mappedOk(maps[i.id])).length;
     return `${head('Data &amp; import', 'Data services, indicator mapping and Excel / CSV import in one place')}
-    <div class="panel syncbar"><div><b>Update the dashboard</b><div class="sub">${mapped} of ${IND.length} indicators mapped. Sync &amp; publish pulls each mapped indicator from its source and publishes every value that comes back.${lp ? ` Last published ${fmtT(lp.at)}: ${lp.n} value${lp.n === 1 ? '' : 's'}${lp.fail ? `, ${lp.fail} failed` : ''}.` : ''}</div></div>
-      <div class="row"><label class="btn" style="cursor:pointer">Upload Excel workbook<input type="file" data-upload accept=".xlsx,.xls,.csv" hidden></label><button class="btn pri" data-act="sync-pub"${mapped ? '' : ' disabled title="Map at least one indicator first"'}>Sync &amp; publish</button><a class="btn" href="#sync">Review results</a></div></div>
+    <div class="panel syncbar"><div><b>Update the dashboard</b><div class="sub">${mapped} of ${IND.length} indicators mapped. Sync &amp; publish pulls each mapped indicator from its source and publishes every value that comes back.${lp ? ` Last published ${fmtT(lp.at)}${lp.file ? ` from ${esc(lp.file)}` : ''}: ${lp.n} value${lp.n === 1 ? '' : 's'}${lp.changed != null ? `, ${lp.changed} changed` : ''}${lp.fail ? `, ${lp.fail} failed` : ''}.` : ''}</div></div>
+      <div class="row"><label class="btn" style="cursor:pointer">Upload Excel workbook<input type="file" data-upload accept=".xlsx,.xls,.csv" hidden></label><button class="btn pri" data-act="sync-pub"${mapped ? '' : ' disabled title="Map at least one indicator first"'}>Sync &amp; publish</button><a class="btn" href="#sync">Review sync results</a></div></div>
     <div class="tabs" role="tablist" style="align-self:flex-start">${tabs.map(x => `<a class="tab${x === t ? ' on' : ''}" role="tab" aria-selected="${x === t}" href="#${x[1]}">${x[2]}</a>`).join('')}</div>
     <div class="sub" style="margin-top:-10px">${t[3]}</div>
     ${PANES[t[1]]()}`;
   },
   sync(){
     const res = store.get('staged', null), pub = store.get('published', {});
-    return `${head('Sync & publish', 'Pull every mapped indicator from its sources, review the values, then publish them to the dashboard')}${secNote}
-    <div class="row"><button class="btn pri" data-act="sync-pub">Sync &amp; publish all</button><button class="btn" data-act="sync-run">Sync only (review first)</button>${res ? `<button class="btn" data-act="pub-sel">Publish selected</button>` : ''}${Object.keys(pub).length ? `<button class="btn danger" data-act="pub-clear">Unpublish all (${Object.keys(pub).length})</button>` : ''}<span class="sub" id="syncStat">${res ? `Last run ${fmtT(res.at)}` : 'Not run yet.'}</span></div>
+    return `${secNote}
+    <div class="row"><button class="btn" data-act="sync-run">Sync only (review first)</button>${res ? `<button class="btn" data-act="pub-sel">Publish selected</button>` : ''}${Object.keys(pub).length ? `<button class="btn danger" data-act="pub-clear">Unpublish all (${Object.keys(pub).length})</button>` : ''}<span class="sub" id="syncStat">${res ? `Last run ${fmtT(res.at)}` : 'Not run yet.'}</span></div>
     ${res ? `<div class="tblwrap"><table><thead><tr><th><input type="checkbox" id="selAll" aria-label="Select all ok rows" checked></th><th>Indicator</th><th class="r">Numerator</th><th class="r">Denominator</th><th class="r">Value</th><th class="r">Dashboard now</th><th>Result</th></tr></thead><tbody>
     ${res.rows.map(r => { const i = IND.find(x => x.id === r.id), cur = pub[r.id] ? pub[r.id].num / pub[r.id].den * 100 : i.pct;
       return `<tr><td>${r.ok ? `<input type="checkbox" data-pub="${r.id}" checked aria-label="Publish ${esc(i.name)}">` : ''}</td><td><b>${esc(i.name)}</b><div class="sm">${esc(r.srcName || '')}</div></td><td class="r">${fmtN(r.num)}</td><td class="r">${fmtN(r.den)}</td>
@@ -616,14 +617,22 @@ async function runSync(quiet){
   return rows;
 }
 /* One click: sync every mapped indicator, then publish every value that came back. */
-async function syncPublish(b){
-  if (!IND.some(i => mappedOk(store.get('mappings', {})[i.id]))){ toast('No indicators are mapped yet. Map them, or import a file with “Map these indicators to this source” ticked.'); return; }
-  b.disabled = true; b.textContent = 'Syncing…';
+async function syncPublish(b, opt = {}){
+  if (!IND.some(i => mappedOk(store.get('mappings', {})[i.id]))){ toast('No indicators are mapped yet. Upload a workbook with “Load and publish to dashboard”, or map them under Indicator mapping.'); return; }
+  const label = b && b.textContent; if (b){ b.disabled = true; b.textContent = 'Syncing…'; }
   const rows = await runSync(true), pub = store.get('published', {}), at = Date.now(), ok = rows.filter(r => r.ok);
+  /* What the dashboard shows now for an indicator: a published value, else the build figure. */
+  const cur = id => { const p = pub[id]; if (p) return [p.num, p.den]; const i = IND.find(x => x.id === id); return i.dummy ? [null, null] : [i.num, i.den]; };
+  const changed = ok.filter(r => { const [n, d] = cur(r.id); return n !== r.num || d !== r.den; }).length;
   ok.forEach(r => { pub[r.id] = {num:r.num, den:r.den, source:r.srcName, at}; });
-  store.set('published', pub); store.set('lastPublish', {at, n:ok.length, fail:rows.length - ok.length, by:session().user});
-  log(ok.length === rows.length ? 'info' : 'warn', `${session().user} synced and published ${ok.length} of ${rows.length} mapped indicators to the dashboard.`);
-  render(); toast(`Published ${ok.length} value${ok.length === 1 ? '' : 's'} to the dashboard${rows.length - ok.length ? `; ${rows.length - ok.length} failed (see Sync & publish)` : ''}.`);
+  const blank = rows.filter(r => !r.ok && /zero or missing|^Empty (numerator|denominator)|^No row for/i.test(r.err || '')).length, fail = rows.length - ok.length - blank;
+  store.set('published', pub); store.set('lastPublish', {at, n:ok.length, changed, fail, blank, by:session().user, file:opt.file || null});
+  log(fail ? 'warn' : 'info', `${session().user} synced and published ${ok.length} of ${rows.length} mapped indicators to the dashboard (${changed} changed${opt.file ? `, from ${opt.file}` : ''}).`);
+  if (b){ b.disabled = false; b.textContent = label; }
+  render();
+  const extra = `${blank ? ` ${blank} had no figure.` : ''}${fail ? ` ${fail} failed (see Data & import › Sync results).` : ''}`;
+  toast(changed ? `Dashboard updated: ${changed} value${changed === 1 ? '' : 's'} changed${opt.file ? ` from ${opt.file}` : ''}.${extra}`
+    : `Nothing changed on the dashboard: the mapped sources returned the figures it already shows.${opt.file ? '' : ' To use a new workbook, upload it and choose “Load and publish to dashboard”.'}${extra}`, changed ? undefined : 'warn');
 }
 async function loadFile(file){
   const box = $('#impPreview'); box.innerHTML = '<span class="sub">Reading file…</span>';
@@ -654,20 +663,24 @@ async function loadFile(file){
       ${ids.map(id => { const r = rows[id]; return `<tr><td class="mono">${esc(id)}</td><td>${esc(IND.find(i => i.id === id).name)}</td><td class="r">${fmtN(r.num)}</td><td class="r">${fmtN(r.den)}</td><td class="r">${r.num != null && r.den ? (r.num / r.den * 100).toFixed(2) + '%' : '—'}</td></tr>`; }).join('')}</tbody></table></div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px;font-size:14px">
         <label class="row" style="gap:8px;flex-wrap:wrap"><input type="checkbox" id="impKeep" checked style="width:18px;height:18px"><span>Keep for workbook comparison, for the period</span><input class="in" id="impLabel" value="${esc(guess)}" placeholder="e.g. 2024" style="max-width:220px;min-height:34px" aria-label="Workbook period (must include the year)"><span class="sub">must include the year; workbooks are compared in year order</span></label>
-        <label class="row" style="gap:8px;flex-wrap:nowrap"><input type="checkbox" id="impMap" style="width:18px;height:18px"><span><b>Use as the dashboard’s current data</b>: map these ${usable.length} indicators to this file <span class="sub">(replaces their current mapping; Sync &amp; publish then puts these figures on the dashboard. Leave unticked for an older workbook you only want to compare.)</span></span></label></div>
-      <div class="row" style="margin-top:12px"><button class="btn pri" id="impOk" ${ids.length ? '' : 'disabled'}>Load ${ids.length} rows</button><span class="sub">Then press Sync &amp; publish to update the dashboard.</span></div>`;
-    $('#impOk').onclick = () => {
+        </div>
+      <div class="row" style="margin-top:12px;gap:10px;flex-wrap:wrap"><button class="btn pri" id="impPub" ${usable.length ? '' : 'disabled'}>Load and publish to dashboard</button><button class="btn" id="impOk" ${ids.length ? '' : 'disabled'}>Keep for comparison only</button></div>
+      <div class="sub" style="margin-top:6px"><b>Load and publish</b> puts the ${usable.length} indicators with figures on the dashboard now (their mapping switches to this file; rows without a figure keep their current value). <b>Keep for comparison only</b> leaves the dashboard as it is, for an older workbook you only want on Compare workbooks.</div>`;
+    const doImport = async doMap => {
       let sid = $('#impSrc').value;
       if (sid === '__new'){ const all = store.get('sources', []); sid = 'src-' + uid(); all.push({id:sid, type:'file', name:file.name.replace(/\.[^.]+$/, ''), url:'', auth:{kind:'none'}, status:'ok', lastTest:Date.now(), msg:'Upload source.'}); store.set('sources', all); }
       const up = store.get('uploads', {}); up[sid] = {file:file.name, at:Date.now(), rows}; store.set('uploads', up);
-      const doMap = $('#impMap').checked, keep = $('#impKeep').checked, label = $('#impLabel').value.trim();
+      const keep = $('#impKeep').checked, label = $('#impLabel').value.trim();
       if (keep && !hasYear(label)){ toast('Enter the period of this workbook, including the year (for example 2024 or 2024 Q2).'); $('#impLabel').focus(); return; }
-      if (!doMap && !keep){ toast('Tick at least one option: keep for comparison, or use as the dashboard’s current data.'); return; }
+      if (!doMap && !keep){ toast('Tick “Keep for workbook comparison”, or use Load and publish to dashboard.'); return; }
       if (doMap){ const maps = store.get('mappings', {}); usable.forEach(id => { maps[id] = {num:{src:sid, q:id}, den:{src:sid, q:id}}; }); store.set('mappings', maps); }
       if (keep){ const l = wbList(); l.push({id:'wb-' + uid(), label, file:file.name, at:Date.now(), by:session().user, rows}); store.set('workbooks', l); }
       log('info', `${session().user} imported ${ids.length} rows from ${file.name}${doMap ? `, mapped ${usable.length} indicators to it` : ''}${keep ? `, kept as workbook “${label}”` : ''}.`);
-      render(); toast(`Loaded ${ids.length} rows.${doMap ? ' Press Sync & publish to update the dashboard.' : ''}`);
+      if (doMap) await syncPublish(null, {only:usable, file:file.name});
+      else { render(); toast(`Kept ${file.name} for comparison as “${label}”. The dashboard is unchanged.`); }
     };
+    $('#impPub').onclick = () => doImport(true);
+    $('#impOk').onclick = () => doImport(false);
   } catch (e) { box.innerHTML = `<div class="note" style="margin:0">${esc(e.message)}</div>`; log('error', `Import of ${file.name} failed: ${e.message}`); }
 }
 function download(name, text, type){
@@ -847,7 +860,7 @@ function render(){
   if (p === 'settings') $('#setForm').onsubmit = e => { e.preventDefault(); const f = e.target;
     store.set('settings', {period:f.period.value.trim(), ou:f.ou.value.trim(), timeout:Math.min(120, Math.max(3, +f.timeout.value || 15))});
     log('info', 'Settings saved.'); toast('Settings saved.'); };
-  if (p === 'sync' && $('#selAll')) $('#selAll').onchange = e => document.querySelectorAll('[data-pub]').forEach(c => c.checked = e.target.checked);
+  if (p === 'data' && DATA.tab === 'results' && $('#selAll')) $('#selAll').onchange = e => document.querySelectorAll('[data-pub]').forEach(c => c.checked = e.target.checked);
 }
 /* "Upload Excel workbook" (top bar or Import tab): open the Import tab and read the file there. */
 document.addEventListener('change', e => {
