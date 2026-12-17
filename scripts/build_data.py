@@ -193,6 +193,11 @@ def read_rows(wb):
     return groups
 
 
+# Survey sources whose rows give an absolute (reported) percentage, not a numerator and denominator:
+# for these the workbook's SCORE column is used as the value.
+ABSOLUTE_SOURCES = ("NDHS",)
+
+
 def read_indicators(wb):
     groups = read_rows(wb)
     assert len(groups) == len(DOMAINS), [g[0] for g in groups]
@@ -217,8 +222,13 @@ def read_indicators(wb):
                 else:
                     note = "Denominator is zero."
                 score = r[7]
+                src0 = clean(r[C_SRC]) or ""
                 if isinstance(score, (int, float)) and not isinstance(score, bool) and n is None and d is None:
-                    note += f" The workbook gives {score:g}% without a numerator and denominator, so it is not used."
+                    if any(a.lower() in src0.lower() for a in ABSOLUTE_SOURCES):
+                        pct, status = float(score), rate(rule, float(score))
+                        note = f"Absolute value reported by {src0} (survey estimate); there is no numerator or denominator."
+                    else:
+                        note += f" The workbook gives {score:g}% without a numerator and denominator, so it is not used."
             else:
                 pct = n / d * 100
                 status = rate(rule, pct)
@@ -333,8 +343,9 @@ def add_dummy(indicators, hpv):
         if i["status"] == "nodata":
             i.update(num=0, den=0, pct=0, dummy=True, status="nodata",
                      note=(i["note"] + " " if i["note"] else "") + "No data yet: recorded as 0.")
+        i["absolute"] = i["num"] is None and i["den"] is None and i["pct"] is not None
         i["lga"] = None
-        if i["id"] in NO_LGA or i["pct"] is None or i["status"] == "check":
+        if i["absolute"] or i["id"] in NO_LGA or i["pct"] is None or i["status"] == "check":
             continue
         # LGA splits have no real figures (only HPV doses do): recorded as 0.
         rows = {}
