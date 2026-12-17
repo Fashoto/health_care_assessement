@@ -300,6 +300,38 @@ def fill_definitions(indicators):
             i["refNote"] = note
 
 
+SCSHEET = [None]
+WB_COL = {"FF00B050": "good", "FFFFFF00": "fair", "FFC00000": "poor", "FFBFBFBF": "nodata"}
+
+
+def read_scorecard_sheet(wb, indicators):
+    """The workbook's 'Scorecard' sheet: Domain | Indicator | Score (coloured), legend and acronyms in column E."""
+    if "Scorecard" not in wb.sheetnames:
+        return None
+    ws = wb["Scorecard"]
+    rows, legend, acr, dom, mode = [], [], [], None, None
+    for r in range(3, ws.max_row + 1):
+        a, b, c, e = (ws.cell(r, k) for k in (1, 2, 3, 5))
+        if clean(a.value):
+            dom = clean(a.value)
+        if clean(b.value):
+            rgb = c.fill.fgColor.rgb if c.fill and c.fill.fill_type else None
+            rows.append({"domain": dom, "name": clean(b.value), "wbStatus": WB_COL.get(rgb if isinstance(rgb, str) else "")})
+        t = clean(e.value)
+        if t:
+            if t.upper() == "ACRONYMS":
+                mode = "acr"
+            elif mode == "acr" and " - " in t:
+                acr.append([x.strip() for x in t.split(" - ", 1)])
+            elif ":" in t:
+                legend.append([x.strip() for x in t.split(":", 1)])
+    for i, row in zip(indicators, rows):
+        row["id"] = i["id"]
+        if row["wbStatus"] and row["wbStatus"] != i["status"]:
+            print(f"  scorecard sheet colour differs: {i['id']} workbook={row['wbStatus']} computed={i['status']}")
+    return {"title": clean(ws.cell(1, 1).value), "rows": rows, "legend": legend, "acronyms": acr}
+
+
 def read_asks(wb):
     if "ASKs" not in wb.sheetnames:
         return []
@@ -398,6 +430,7 @@ def main():
     add_dummy(indicators, hpv)
     read_reference(wb, indicators)
     fill_definitions(indicators)
+    SCSHEET[0] = read_scorecard_sheet(wb, indicators)
     data = {
         "title": "Lagos State Adolescent & Young People Health Scorecard",
         "period": "2025",
@@ -410,6 +443,7 @@ def main():
         "lgas": geo,
     }
     data["scorecard"] = build_scorecard(indicators, names)
+    data["scSheet"] = SCSHEET[0]
     js = "window.SCORECARD = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
     (ROOT / "data.js").write_text(js, encoding="utf-8")
     print(f"Wrote data.js: {len(indicators)} indicators, {len(hpv)} LGAs, {len(js)//1024} KB")

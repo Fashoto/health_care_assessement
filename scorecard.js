@@ -7,8 +7,9 @@
 (function(){
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const fmtN = n => n == null ? '—' : Number(n).toLocaleString('en-GB', {maximumFractionDigits: 2});
-  const COL = {green:{bg:'var(--good)', label:'Green'}, amber:{bg:'var(--fair)', label:'Amber'}, red:{bg:'var(--poor)', label:'Red'},
-    none:{bg:'var(--nod)', label:'No information'}, check:{bg:'var(--chk-t)', label:'Check data (above 100%)'},
+  /* Labels follow the workbook's Scorecard sheet legend. */
+  const COL = {green:{bg:'var(--good)', label:'On Track'}, amber:{bg:'var(--fair)', label:'Progress'}, red:{bg:'var(--poor)', label:'Not on Track'},
+    none:{bg:'var(--nod)', label:'No data'}, check:{bg:'var(--chk-t)', label:'Check data (above 100%)'},
     ctx:{bg:'var(--surface)', label:'Percent, not rated'}, num:{bg:'var(--surface)', label:'Count, not rated'}};
 
   const parse = raw => {
@@ -86,7 +87,9 @@
         const rule = src[0] ? src[0].rule[0] : r.rule || 'higher';
         return {id:'wb' + (ix + 1), group:r.group, area:r.area, name:r.name, numLabel:r.numLabel, denLabel:r.denLabel,
           source:[...new Set(src.map(i => i.source).filter(Boolean))].join('; ') || r.source || '',
-          type: rule === 'context' ? 'ctx' : 'pct', dir: rule === 'lower' ? 'lower' : 'higher', v: ok ? {[y]: `${num}/${den}`} : {}};
+          type: rule === 'context' ? 'ctx' : 'pct', dir: rule === 'lower' ? 'lower' : 'higher',
+          /* Absolute values (e.g. NDHS survey estimates) have no numerator/denominator: the reported percentage is used. */
+          v: ok ? {[y]: `${num}/${den}`} : src.length === 1 && src[0].absolute && src[0].pct != null ? {[y]: String(src[0].pct)} : {}};
       })};
   }
   window.Scorecard = {COL, parse, rate, fmt, fracOf, current, areas, stats, cellStyle, legend, summary, view, fromData};
