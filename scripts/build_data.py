@@ -245,7 +245,8 @@ def read_indicators(wb):
             out.append({
                 "id": iid,
                 "domain": did,
-                "name": short or sheet_name,
+                "name": sheet_name,  # the workbook's DOM 1-6 Combined name is used across the dashboard
+                "short": short,
                 "sheetName": sheet_name,
                 "numLabel": clean(r[C_NUML]),
                 "num": n,

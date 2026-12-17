@@ -7,12 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217m">
-<script src="appearance.js?v=20261217m"></script>
-<script src="accounts.js?v=20261217m"></script>
-<script src="auth.js?v=20261217m"></script>
-<script src="scorecard.js?v=20261217m"></script>
-<script src="reference.js?v=20261217m"></script>
+<link rel="stylesheet" href="styles.css?v=20261217n">
+<script src="appearance.js?v=20261217n"></script>
+<script src="accounts.js?v=20261217n"></script>
+<script src="auth.js?v=20261217n"></script>
+<script src="scorecard.js?v=20261217n"></script>
+<script src="reference.js?v=20261217n"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261217m"></script>
+<script src="data.js?v=20261217n"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -575,7 +575,7 @@ function sheetScorecard(){
   const cell = i => { const k = !i ? 'nodata' : i.status === 'good' || i.status === 'fair' || i.status === 'poor' ? i.status : 'nodata';
     return `<td class="ss-score" style="background:${SW[k][0]};color:${k === 'fair' || k === 'nodata' ? '#222' : '#fff'}" title="${SW[k][1]}">${i && i.pct != null && k !== 'nodata' ? fmtP(i.pct) : (k === 'nodata' ? 'No data' : '')}</td>`; };
   const body = groups.map(g => g.rows.map((r, ix) => { const i = by[r.id];
-    return `<tr>${ix ? '' : `<td rowspan="${g.rows.length}" class="ss-dom">${esc(g.d)}</td>`}<td>${esc(i ? (i.refName || r.name) : r.name)}</td>${cell(i)}</tr>`; }).join('')).join('');
+    return `<tr>${ix ? '' : `<td rowspan="${g.rows.length}" class="ss-dom">${esc(g.d)}</td>`}<td>${esc(i ? i.name : r.name)}</td>${cell(i)}</tr>`; }).join('')).join('');
   return `<section class="xp-able sc-print ss"><div class="sh"><div><h2>${esc(S.title)}</h2><div class="sub">Layout and legend of the workbook’s Scorecard sheet; colours follow each indicator’s band, values are ${esc(D.period)} State figures.</div></div>
     <div class="row-btns sc-noprint"><button class="btn-o" onclick="window.print()">${ico('list',16)} Download PDF</button></div></div>
     <div class="ss-grid"><div class="tblwrap"><table class="ss-t"><thead><tr><th>Domain</th><th>Indicator</th><th>Score</th></tr></thead><tbody>${body}</tbody></table></div>
@@ -655,72 +655,6 @@ function cmpCsv(){
     ...rows.map((r, ix) => [ix + 1, DOMS.find(d => d.id === r.i.domain).name, r.i.sheetName || r.i.name, ...cols.flatMap((w, k) => { const x = w.rows[r.i.id] || {};
       return [x.num ?? '', x.den ?? '', r.vals[k] == null ? '' : +r.vals[k].toFixed(2)]; }), r.ch == null ? '' : +r.ch.toFixed(2)])].map(r => r.map(q).join(',')).join('\n');
 }
-/* Analytics (admin + data manager): compare indicators across LGAs, relationships between indicators and between domains. */
-const anVals = i => D.lgas.map(l => { const r = i.lga[l.key]; return r && r.status !== 'nodata' && r.den > 0 && r.pct != null && isFinite(r.pct) ? r.pct : null; });
-const AS = IND.filter(i => !i.dummy && i.status !== 'nodata' && i.pct != null);
-const AN = IND.filter(i => i.lga && !i.dummy && i.status !== 'nodata' && anVals(i).filter(v => v != null).length >= 4);
-const pearson = (a, b) => { const p = a.map((x, k) => [x, b[k]]).filter(([x, y]) => x != null && y != null); const n = p.length; if (n < 4) return null;
-  const mx = p.reduce((s, q) => s + q[0], 0) / n, my = p.reduce((s, q) => s + q[1], 0) / n;
-  let sxy = 0, sx = 0, sy = 0; p.forEach(([x, y]) => { sxy += (x - mx) * (y - my); sx += (x - mx) ** 2; sy += (y - my) ** 2; });
-  return sx && sy ? sxy / Math.sqrt(sx * sy) : null; };
-/* Domain index per LGA: share of the domain's LGA-level indicators that are on track (100) / need attention (50) / off track (0). */
-const domIdx = d => D.lgas.map(l => { const v = AN.filter(i => i.domain === d.id).map(i => i.lga[l.key] && i.lga[l.key].status).filter(st => ['good','fair','poor'].includes(st));
-  return v.length ? v.reduce((s, st) => s + (st === 'good' ? 100 : st === 'fair' ? 50 : 0), 0) / v.length : null; });
-const rDesc = r => r == null ? 'not enough variation across LGAs' : `${Math.abs(r) >= .7 ? 'strong' : Math.abs(r) >= .4 ? 'moderate' : Math.abs(r) >= .2 ? 'weak' : 'no clear'} ${Math.abs(r) >= .2 ? (r > 0 ? 'positive' : 'negative') : ''} relationship`.replace(/\s+/g, ' ');
-const rCol = r => r == null ? 'transparent' : r > 0 ? `rgba(30,140,100,${Math.min(Math.abs(r), 1) * .75})` : `rgba(200,60,50,${Math.min(Math.abs(r), 1) * .75})`;
-function anCompare(){
-  const ids = [...document.querySelectorAll('#anPick input:checked')].map(x => x.value).slice(0, 6), all = ids.map(id => AS.find(i => i.id === id));
-  const box = $('#anCmp'); if (!all.length){ box.innerHTML = '<p class="sub">Tick up to six indicators.</p>'; return; }
-  const tgt = i => i.rule[0] === 'context' ? null : i.rule[1], gap = i => tgt(i) == null ? null : i.rule[0] === 'lower' ? tgt(i) - i.pct : i.pct - tgt(i);
-  const SL = {good:'On track', fair:'Needs attention', poor:'Off track', ctx:'Not rated'};
-  const stTab = `<div class="tbl-wrap"><table class="an-t"><thead><tr><th>Indicator</th><th>Domain</th><th>State value</th><th>On-track threshold</th><th>Distance to threshold</th><th>Status</th></tr></thead><tbody>${all.map(i => `<tr><td>${esc(i.short || i.name)}</td><td>${esc(DOMS.find(d => d.id === i.domain).name)}</td><td><b>${fmtP(i.pct)}</b></td><td>${tgt(i) == null ? '—' : (i.rule[0] === 'lower' ? 'below ' : '≥ ') + fmtP(tgt(i))}</td><td>${gap(i) == null ? '—' : `${gap(i) >= 0 ? '+' : '−'}${Math.abs(gap(i)).toFixed(1)} pts ${gap(i) >= 0 ? 'better' : 'short'}`}</td><td><span class="an-dot st-${i.status}"></span>${SL[i.status] || SL.ctx}</td></tr>`).join('')}</tbody></table></div>
-    <div class="an-bars">${all.map(i => `<div class="an-bar"><span>${esc(i.short || i.name)}</span><div><i class="st-${i.status}" style="width:${Math.min(i.pct, 100)}%"></i>${tgt(i) != null ? `<b style="left:${Math.min(tgt(i), 100)}%" title="On-track threshold"></b>` : ''}</div><em>${fmtP(i.pct)}</em></div>`).join('')}</div>`;
-  const sel = all.filter(i => AN.includes(i));
-  if (!sel.length){ box.innerHTML = stTab + '<p class="sub" style="margin-top:10px">LGA comparison appears here for indicators with LGA figures (none in the current data).</p>'; return; }
-  const V = sel.map(anVals);
-  const head = `<tr><th>LGA</th>${sel.map(i => `<th>${esc(i.short || i.name)}</th>`).join('')}</tr>`;
-  const stat = (lab, f) => `<tr class="an-st"><td><b>${lab}</b></td>${V.map(v => { const x = v.filter(y => y != null); return `<td><b>${x.length ? fmtP(f(x)) : '—'}</b></td>`; }).join('')}</tr>`;
-  const rows = D.lgas.map((l, k) => `<tr><td>${esc(l.name)}</td>${sel.map((i, j) => { const r = i.lga[l.key]; return `<td><span class="an-dot st-${r ? r.status : 'nodata'}"></span>${fmtP(V[j][k])}</td>`; }).join('')}</tr>`).join('');
-  const st = `<tr class="an-st"><td><b>State</b></td>${sel.map(i => `<td><b>${fmtP(i.pct)}</b></td>`).join('')}</tr>` + stat('LGA average', x => x.reduce((a, b) => a + b, 0) / x.length) + stat('Lowest LGA', x => Math.min(...x)) + stat('Highest LGA', x => Math.max(...x));
-  const pairs = []; for (let a = 0; a < sel.length; a++) for (let b = a + 1; b < sel.length; b++){ const r = pearson(V[a], V[b]); pairs.push(`<li><b>${esc(sel[a].short || sel[a].name)}</b> and <b>${esc(sel[b].short || sel[b].name)}</b>: r = ${r == null ? '—' : r.toFixed(2)} (${rDesc(r)})</li>`); }
-  box.innerHTML = stTab + `<h4 style="margin:16px 0 6px">By LGA</h4><div class="tbl-wrap"><table class="an-t"><thead>${head}</thead><tbody>${st}${rows}</tbody></table></div>${pairs.length ? `<h4 style="margin:14px 0 6px">Relationship across LGAs</h4><ul class="an-ul">${pairs.join('')}</ul>` : ''}`;
-}
-function anScatter(){
-  const x = AN.find(i => i.id === $('#anX').value), y = AN.find(i => i.id === $('#anY').value); if (!x || !y) return;
-  const X = anVals(x), Y = anVals(y), pts = D.lgas.map((l, k) => [X[k], Y[k], l.name]).filter(p => p[0] != null && p[1] != null);
-  const W = 560, H = 340, P = 46, mx = Math.max(...pts.map(p => p[0]), 1), my = Math.max(...pts.map(p => p[1]), 1);
-  const sx = v => P + v / mx * (W - P - 16), sy = v => H - P + 10 - v / my * (H - P - 10), r = pearson(X, Y);
-  const ticks = (m, f) => [0, .5, 1].map(t => f(m * t, t)).join('');
-  $('#anSc').innerHTML = `<svg viewBox="0 0 ${W} ${H + 20}" class="an-svg" role="img" aria-label="Scatter of ${esc(x.name)} against ${esc(y.name)} by LGA">
-    <line x1="${P}" y1="${H - P + 10}" x2="${W - 10}" y2="${H - P + 10}" stroke="currentColor" opacity=".3"/><line x1="${P}" y1="10" x2="${P}" y2="${H - P + 10}" stroke="currentColor" opacity=".3"/>
-    ${ticks(mx, v => `<text x="${sx(v)}" y="${H - P + 26}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">${+v.toFixed(1)}%</text>`)}
-    ${ticks(my, v => `<text x="${P - 6}" y="${sy(v) + 4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">${+v.toFixed(1)}%</text>`)}
-    <text x="${(W + P) / 2}" y="${H + 14}" font-size="12" text-anchor="middle" fill="currentColor">${esc(x.short || x.name)}</text>
-    ${pts.map(p => `<circle cx="${sx(p[0])}" cy="${sy(p[1])}" r="6" fill="var(--accent)" fill-opacity=".75"><title>${esc(p[2])}: ${fmtP(p[0])} · ${fmtP(p[1])}</title></circle>`).join('')}
-  </svg><p class="sub" style="margin:4px 0 0">Vertical axis: ${esc(y.short || y.name)}. ${pts.length} LGAs with both values · r = ${r == null ? '—' : r.toFixed(2)} (${rDesc(r)}). Hover a dot for the LGA.</p>`;
-}
-function analyticsPage(){
-  if (!CAN_DATA) return '';
-  const opt = (sel) => AN.map(i => `<option value="${i.id}"${i.id === sel ? ' selected' : ''}>${esc(DOMS.find(d => d.id === i.domain).name.split(/[ ,]/)[0])} · ${esc(i.short || i.name)}</option>`).join('');
-  const doms = DOMS.filter(d => domIdx(d).some(v => v != null)), DI = doms.map(domIdx);
-  const mat = `<table class="an-t an-m"><tr><th></th>${doms.map(d => `<th title="${esc(d.name)}">${esc(d.name.split(/[ ,]/)[0])}</th>`).join('')}</tr>${doms.map((a, ai) => `<tr><th style="text-align:left">${esc(a.name)}</th>${doms.map((b, bi) => { const r = ai === bi ? 1 : pearson(DI[ai], DI[bi]); return `<td style="background:${ai === bi ? 'transparent' : rCol(r)}" title="${esc(a.name)} × ${esc(b.name)}: ${rDesc(r)}">${ai === bi ? '—' : r == null ? '—' : r.toFixed(2)}</td>`; }).join('')}</tr>`).join('')}</table>`;
-  const all = []; for (let a = 0; a < AN.length; a++) for (let b = a + 1; b < AN.length; b++){ const r = pearson(anVals(AN[a]), anVals(AN[b])); if (r != null) all.push([Math.abs(r), r, AN[a], AN[b]]); }
-  all.sort((p, q) => q[0] - p[0]);
-  const top = all.slice(0, 8).map(([, r, a, b]) => `<li><b>${esc(a.short || a.name)}</b> ↔ <b>${esc(b.short || b.name)}</b>: r = ${r.toFixed(2)} (${rDesc(r)})${a.domain !== b.domain ? ' · across domains' : ''}</li>`).join('');
-  return `<main id="pg-analytics" hidden>
-  <div class="sh"><div><h2>Analytics</h2><div class="sub">Additional analysis for data managers: ${AS.length} indicators with State values, ${AN.length} with LGA figures. Relationships are Pearson correlations across LGAs: they show indicators that move together, not cause and effect.</div></div></div>
-  <section class="card an-card"><h3>Compare similar indicators</h3><p class="sub">Tick up to six indicators (for example HIV, HBV, HCV and TB positivity) to compare their State values, thresholds and status; LGA breakdowns are added when LGA figures exist.</p>
-    <div id="anPick" class="an-pick">${DOMS.map(d => { const its = AS.filter(i => i.domain === d.id); return its.length ? `<fieldset><legend>${esc(d.name)}</legend>${its.map(i => `<label><input type="checkbox" value="${i.id}"${['d1-7','d1-8','d1-9','d1-10'].includes(i.id) ? ' checked' : ''}> ${esc(i.short || i.name)}</label>`).join('')}</fieldset>` : ''; }).join('')}</div>
-    <div id="anCmp"></div></section>
-  ${AN.length >= 2 ? `<section class="card an-card"><h3>Indicator against indicator</h3><p class="sub">Each dot is an LGA.</p>
-    <div class="an-xy"><label>Horizontal <select id="anX">${opt(AN[0] && AN[0].id)}</select></label><label>Vertical <select id="anY">${opt(AN[1] && AN[1].id)}</select></label></div><div id="anSc"></div></section>` : ''}
-  <section class="card an-card"><h3>Relationship between domains</h3><p class="sub">Each domain gets an index per LGA (on track 100, needs attention 50, off track 0, averaged over its LGA-level indicators); the table correlates those indices across LGAs. Green: domains that tend to do well together; red: one does better where the other does worse.</p>
-    ${doms.length > 2 ? `<div class="tbl-wrap">${mat}</div>` : `<p class="sub"><b>Correlations need LGA figures, which the current data does not have.</b> Meanwhile, the domains side by side:</p>`}
-    <div class="tbl-wrap"><table class="an-t"><thead><tr><th>Domain</th><th>Score</th><th>On track</th><th>Needs attention</th><th>Off track</th><th>Not rated</th><th>No data</th></tr></thead><tbody>${DOMS.map(d => { const its = IND.filter(i => i.domain === d.id), c = s => its.filter(i => i.status === s).length, r = c('good') + c('fair') + c('poor');
-      return `<tr><td>${esc(d.name)}</td><td><b>${r ? Math.round((c('good') * 100 + c('fair') * 50) / r) + '/100' : '—'}</b></td><td>${c('good')}</td><td>${c('fair')}</td><td>${c('poor')}</td><td>${its.length - r - c('nodata')}</td><td>${c('nodata')}</td></tr>`; }).join('')}</tbody></table></div></section>
-  ${top ? `<section class="card an-card"><h3>Strongest relationships between indicators</h3><ul class="an-ul">${top}</ul></section>` : ''}
-</main>`;
-}
 function comparePage(){
   if (!CAN_DATA) return '';
   const {all, cols, rows} = cmpData(), multi = cols.length > 1;
@@ -763,7 +697,6 @@ $('#nav').innerHTML = `<div class="brand">AYP Scorecard</div><div class="brand-s
   <div class="nav-sep">Manage</div>
   ${CAN_SC && D.scorecard ? `<a class="nv" href="#scorecard" data-nav="scorecard"><span class="n">${ico('list',13)}</span><span>Scorecard</span></a>` : ''}
   ${window.AYP_REF ? `<a class="nv" href="#reference" data-nav="reference"><span class="n">${ico('book',13)}</span><span>Reference sheet</span></a>` : ''}
-  ${CAN_DATA ? `<a class="nv" href="#analytics" data-nav="analytics"><span class="n">${ico('grid',13)}</span><span>Analytics</span></a>` : ''}
   ${CAN_DATA ? `<a class="nv" href="#compare" data-nav="compare"><span class="n">${ico('grid',13)}</span><span>Compare workbooks</span></a>` : ''}
   ${!ME || Auth.ROLES[ME.role].console ? `<a class="nv" href="admin.html"><span class="n">${ico('lock',13)}</span><span>Admin console</span></a>` : ''}
   <a class="nv" href="index.html"><span class="n">⌂</span><span>Home</span></a>
@@ -786,8 +719,7 @@ function mount(keep){
   document.body.classList.remove('has-xp');
   IND = applyFilter();
   const y = scrollY;
-  $('#pages').innerHTML = summaryPage() + scorecardPage() + comparePage() + analyticsPage() + referencePage() + DOMS.map(domainPage).join('');
-  if ($('#pg-analytics')){ $('#anPick').onchange = anCompare; anCompare(); if ($('#anX')){ $('#anX').onchange = $('#anY').onchange = anScatter; anScatter(); } }
+  $('#pages').innerHTML = summaryPage() + scorecardPage() + comparePage() + referencePage() + DOMS.map(domainPage).join('');
   mapsReady = {}; route(); if (keep) scrollTo(0, y);
 }
 function route(){
