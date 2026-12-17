@@ -326,19 +326,6 @@ body.has-xp{overflow:hidden}
 @media print{@page{margin:14mm}.rf-doc .tblwrap{overflow:visible;max-height:none}.rf-tbl{min-width:0!important;font-size:10.5px}.rf-tbl tr{break-inside:avoid}.rf-tbl thead{display:table-header-group}.rf-sec h2{break-after:avoid}#pg-reference>header.top{display:none}}
 @media print{nav,.sc-noprint,header.top .hr,.toast,.notice.poc{display:none!important}.shell{display:block}.sc-print .tblwrap{overflow:visible;max-height:none;border:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
-/* Analytics page */
-.an-card{padding:18px 20px;margin-bottom:16px}.an-card h3{margin:0 0 4px}
-.an-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:10px 0 14px}
-.an-pick fieldset{border:1px solid var(--line,#e5e8ee);border-radius:12px;padding:8px 12px}.an-pick legend{font-weight:700;font-size:13px;padding:0 4px}
-.an-pick label{display:block;font-size:13.5px;padding:3px 0;cursor:pointer}
-.an-t{border-collapse:collapse;width:100%;font-size:13.5px}.an-t th,.an-t td{padding:6px 10px;border-bottom:1px solid var(--line,#e5e8ee);text-align:right}
-.an-t th:first-child,.an-t td:first-child{text-align:left}.an-st td{background:var(--acc-t,#eef6f3)}.an-m td{text-align:center;min-width:64px}
-.an-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#bbb}.an-dot.st-good{background:#1e8c64}.an-dot.st-fair{background:#e0a800}.an-dot.st-poor{background:#c83c32}
-.an-xy{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0}.an-xy select{max-width:340px;margin-left:6px}.an-svg{width:100%;max-width:640px;color:var(--ink)}.an-ul{margin:6px 0 0;padding-left:20px;line-height:1.7}
-.an-bars{margin-top:14px;display:grid;gap:8px}.an-bar{display:grid;grid-template-columns:minmax(140px,260px) 1fr 70px;gap:10px;align-items:center;font-size:13.5px}
-.an-bar div{position:relative;height:12px;border-radius:6px;background:var(--line,#e5e8ee)}.an-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#9aa}
-.an-bar i.st-good{background:#1e8c64}.an-bar i.st-fair{background:#e0a800}.an-bar i.st-poor{background:#c83c32}.an-bar b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}.an-bar em{font-style:normal;font-weight:700;text-align:right}
-
 /* Scorecard in the workbook sheet layout */
 .ss-grid{display:grid;grid-template-columns:1fr 280px;gap:18px;align-items:start}
 .ss-t{border-collapse:collapse;width:100%;font-size:13.5px}.ss-t th{background:#AEAAAA;color:#111;text-align:left;padding:8px 10px;border:1px solid #8f8b8b}
