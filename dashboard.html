@@ -7,12 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217p">
-<script src="appearance.js?v=20261217p"></script>
-<script src="accounts.js?v=20261217p"></script>
-<script src="auth.js?v=20261217p"></script>
-<script src="scorecard.js?v=20261217p"></script>
-<script src="reference.js?v=20261217p"></script>
+<link rel="stylesheet" href="styles.css?v=20261217s">
+<script src="appearance.js?v=20261217s"></script>
+<script src="accounts.js?v=20261217s"></script>
+<script src="auth.js?v=20261217s"></script>
+<script src="scorecard.js?v=20261217s"></script>
+<script src="reference.js?v=20261217s"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261217p"></script>
+<script src="data.js?v=20261217s"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -566,22 +566,44 @@ function dashScorecard(){
   return pick || Scorecard.fromData(D, BASE);
 }
 /* The workbook's Scorecard sheet layout: Domain | Indicator | Score colour, with its legend and acronyms. */
-function sheetScorecard(){
+/* An indicator's bands (green · yellow · red text from the workbook) as small coloured chips under its name. */
+const ssBands = i => { if (!i || !i.band || i.rule[0] === 'context') return '';
+  const p = i.band.split(' · '), lab = ['On Track', 'Progress', 'Not on Track'], cls = ['g', 'y', 'r'];
+  return `<div class="ss-bands">${p.map((t, k) => t && t !== '—' ? `<span class="ss-b ${cls[k]}" title="${lab[k]}">${esc(t)}</span>` : '').join('')}</div>`; };
+function sheetScorecard(withBands, withPct){
   const S = D.scSheet; if (!S) return '';
   const SW = {good:['#00B050','On Track'], fair:['#FFD500','Progress'], poor:['#C00000','Not on Track'], nodata:['#BFBFBF','No data']};
   const lgKey = {GREEN:'good', YELLOW:'fair', RED:'poor', GREY:'nodata'};
   const by = Object.fromEntries(IND.map(i => [i.id, i])), groups = [];
   S.rows.forEach(r => { const g = groups.at(-1); if (g && g.d === r.domain) g.rows.push(r); else groups.push({d:r.domain, rows:[r]}); });
   const cell = i => { const k = !i ? 'nodata' : i.status === 'good' || i.status === 'fair' || i.status === 'poor' ? i.status : 'nodata';
-    return `<td class="ss-score" style="background:${SW[k][0]};color:${k === 'fair' || k === 'nodata' ? '#222' : '#fff'}" title="${SW[k][1]}">${i && i.pct != null && k !== 'nodata' ? fmtP(i.pct) : (k === 'nodata' ? 'No data' : '')}</td>`; };
+    return `<td class="ss-score" style="background:${SW[k][0]};color:${k === 'fair' || k === 'nodata' ? '#222' : '#fff'}" title="${SW[k][1]}">${k === 'nodata' ? 'No data' : withPct && i && i.pct != null ? fmtP(i.pct) : ''}</td>`; };
   const body = groups.map(g => g.rows.map((r, ix) => { const i = by[r.id];
-    return `<tr>${ix ? '' : `<td rowspan="${g.rows.length}" class="ss-dom">${esc(g.d)}</td>`}<td>${esc(i ? i.name : r.name)}</td>${cell(i)}</tr>`; }).join('')).join('');
-  return `<section class="xp-able sc-print ss"><div class="sh"><div><h2>${esc(S.title)}</h2><div class="sub">Layout and legend of the workbook’s Scorecard sheet; colours follow each indicator’s band, values are ${esc(D.period)} State figures.</div></div>
+    return `<tr>${ix ? '' : `<td rowspan="${g.rows.length}" class="ss-dom">${esc(g.d)}</td>`}<td>${esc(i ? i.name : r.name)}${withBands ? ssBands(i) : ''}</td>${cell(i)}</tr>`; }).join('')).join('');
+  return `<section class="xp-able sc-print ss"><div class="sh"><div><h2>${esc(S.title)}</h2><div class="sub">Layout and legend of the workbook’s Scorecard sheet; colours follow each indicator’s band, for ${esc(D.period)}.</div></div>
     <div class="row-btns sc-noprint"><button class="btn-o" onclick="window.print()">${ico('list',16)} Download PDF</button></div></div>
     <div class="ss-grid"><div class="tblwrap"><table class="ss-t"><thead><tr><th>Domain</th><th>Indicator</th><th>Score</th></tr></thead><tbody>${body}</tbody></table></div>
     <aside><div class="ss-box"><h4>Legend</h4>${S.legend.map(([c, l]) => { const k = lgKey[c.toUpperCase()] || 'nodata'; return `<div class="ss-lg"><i style="background:${SW[k][0]}"></i><b>${esc(c.charAt(0) + c.slice(1).toLowerCase())}</b> ${esc(l)}</div>`; }).join('')}</div>
       <div class="ss-box"><h4>Acronyms</h4><dl>${S.acronyms.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div></aside></div>
     ${(D.asks || []).length ? `<div class="ss-box ss-asks"><h4>ASKs</h4><ol>${D.asks.map(a => `<li>${esc(a.text)}</li>`).join('')}</ol></div>` : ''}</section>`;
+}
+/* Second version of the scorecard: the same table with each indicator's bands under its name. */
+function scorecardBandsPage(){
+  if (!CAN_SC || !D.scSheet) return '';
+  return `<main id="pg-scorecard-bands" hidden>
+  ${header('Scorecard (with bands)', 'Each indicator shows its On Track, Progress and Not on Track bands', 'list', ['Same scorecard as the Scorecard page, with the percentage in each Score cell and the workbook bands under each indicator.'])}
+  ${sheetScorecard(true, true)}
+  ${footer()}
+  </main>`;
+}
+/* Third version: the scorecard with each indicator's percentage in its Score cell (no bands). */
+function scorecardPctPage(){
+  if (!CAN_SC || !D.scSheet) return '';
+  return `<main id="pg-scorecard-pct" hidden>
+  ${header('Scorecard (with figures)', `Each Score cell shows the ${esc(D.period)} State percentage`, 'list', ['Same scorecard as the Scorecard page, with the percentage in each Score cell.'])}
+  ${sheetScorecard(false, true)}
+  ${footer()}
+  </main>`;
 }
 function scorecardPage(){
   if (!CAN_SC) return '';
@@ -698,7 +720,7 @@ $('#nav').innerHTML = `<div class="brand">AYP Scorecard</div><div class="brand-s
   <div class="nav-sep">Domains</div>
   ${DOMS.map((d,ix) => `<a class="nv" href="#${d.id}" data-nav="${d.id}"><span class="n">${ix+1}</span><span>${esc(d.name)}</span></a>`).join('')}
   <div class="nav-sep">Manage</div>
-  ${CAN_SC && D.scorecard ? `<a class="nv" href="#scorecard" data-nav="scorecard"><span class="n">${ico('list',13)}</span><span>Scorecard</span></a>` : ''}
+  ${CAN_SC && D.scorecard ? `<a class="nv" href="#scorecard" data-nav="scorecard"><span class="n">${ico('list',13)}</span><span>Scorecard</span></a><a class="nv" href="#scorecard-pct" data-nav="scorecard-pct"><span class="n">${ico('list',13)}</span><span>Scorecard (with figures)</span></a><a class="nv" href="#scorecard-bands" data-nav="scorecard-bands"><span class="n">${ico('list',13)}</span><span>Scorecard (with bands)</span></a>` : ''}
   ${window.AYP_REF ? `<a class="nv" href="#reference" data-nav="reference"><span class="n">${ico('book',13)}</span><span>Reference sheet</span></a>` : ''}
   ${CAN_DATA ? `<a class="nv" href="#compare" data-nav="compare"><span class="n">${ico('grid',13)}</span><span>Compare workbooks</span></a>` : ''}
   ${!ME || Auth.ROLES[ME.role].console ? `<a class="nv" href="admin.html"><span class="n">${ico('lock',13)}</span><span>Admin console</span></a>` : ''}
@@ -722,7 +744,7 @@ function mount(keep){
   document.body.classList.remove('has-xp');
   IND = applyFilter();
   const y = scrollY;
-  $('#pages').innerHTML = summaryPage() + scorecardPage() + comparePage() + referencePage() + DOMS.map(domainPage).join('');
+  $('#pages').innerHTML = summaryPage() + scorecardPage() + scorecardPctPage() + scorecardBandsPage() + comparePage() + referencePage() + DOMS.map(domainPage).join('');
   mapsReady = {}; route(); if (keep) scrollTo(0, y);
 }
 function route(){

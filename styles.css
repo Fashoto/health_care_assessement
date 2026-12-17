@@ -337,3 +337,4 @@ body.has-xp{overflow:hidden}
 @media (max-width:900px){.ss-grid{grid-template-columns:1fr}}
 .ss-grid>*{min-width:0}.ss .tblwrap table.ss-t{min-width:0;table-layout:fixed}.ss-t th:nth-child(1){width:24%}.ss-t th:nth-child(3){width:120px}
 .ss-asks{margin-top:18px}.ss-asks ol{margin:0;padding:10px 14px 12px 34px;line-height:1.6;font-size:13.5px}.ss-asks li{margin:4px 0}
+.ss-bands{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px}.ss-b{font-size:9.5px;line-height:1.4;font-weight:600;padding:0 5px;border-radius:999px;border:1px solid}.ss-b.g{color:#0a6b3c;background:#e3f6ec;border-color:#9fd9b9}.ss-b.y{color:#7a5d00;background:#fff6cc;border-color:#ecd77a}.ss-b.r{color:#9a1c12;background:#fbe3e1;border-color:#eba8a2}
