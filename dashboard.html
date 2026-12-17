@@ -7,12 +7,12 @@
 <meta name="claude:search" content="A multi-page health scorecard dashboard for adolescents and young people in Lagos State. A summary page and one page per domain show indicator values with on-track, needs-attention and off-track status, plus an interactive LGA choropleth map with a ranked list and LGA profiles. Dark green sidebar, white cards.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@700;800&display=swap">
-<link rel="stylesheet" href="styles.css?v=20261217n">
-<script src="appearance.js?v=20261217n"></script>
-<script src="accounts.js?v=20261217n"></script>
-<script src="auth.js?v=20261217n"></script>
-<script src="scorecard.js?v=20261217n"></script>
-<script src="reference.js?v=20261217n"></script>
+<link rel="stylesheet" href="styles.css?v=20261217p">
+<script src="appearance.js?v=20261217p"></script>
+<script src="accounts.js?v=20261217p"></script>
+<script src="auth.js?v=20261217p"></script>
+<script src="scorecard.js?v=20261217p"></script>
+<script src="reference.js?v=20261217p"></script>
 </head>
 <body>
 <div class="shell">
@@ -20,7 +20,7 @@
   <div id="pages" style="display:contents"></div>
 </div>
 <div id="tip" role="status"></div>
-<script src="data.js?v=20261217n"></script>
+<script src="data.js?v=20261217p"></script>
 <script>
 (function(){
 /* The dashboard is not public: anyone not signed in is sent to the sign-in page (any role may view). */
@@ -580,7 +580,8 @@ function sheetScorecard(){
     <div class="row-btns sc-noprint"><button class="btn-o" onclick="window.print()">${ico('list',16)} Download PDF</button></div></div>
     <div class="ss-grid"><div class="tblwrap"><table class="ss-t"><thead><tr><th>Domain</th><th>Indicator</th><th>Score</th></tr></thead><tbody>${body}</tbody></table></div>
     <aside><div class="ss-box"><h4>Legend</h4>${S.legend.map(([c, l]) => { const k = lgKey[c.toUpperCase()] || 'nodata'; return `<div class="ss-lg"><i style="background:${SW[k][0]}"></i><b>${esc(c.charAt(0) + c.slice(1).toLowerCase())}</b> ${esc(l)}</div>`; }).join('')}</div>
-      <div class="ss-box"><h4>Acronyms</h4><dl>${S.acronyms.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div></aside></div></section>`;
+      <div class="ss-box"><h4>Acronyms</h4><dl>${S.acronyms.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl></div></aside></div>
+    ${(D.asks || []).length ? `<div class="ss-box ss-asks"><h4>ASKs</h4><ol>${D.asks.map(a => `<li>${esc(a.text)}</li>`).join('')}</ol></div>` : ''}</section>`;
 }
 function scorecardPage(){
   if (!CAN_SC) return '';
@@ -593,7 +594,7 @@ function scorecardPage(){
   ${header('Scorecard', `${esc(s.title)} · Lagos State`, 'list', ins)}
   ${FILTER.lga ? '<div class="notice">The scorecard shows Lagos State values; the LGA filter does not apply here.</div>' : ''}
   ${sheetScorecard()}
-  <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by domain.</div></div>${xpTools('')}</div>${Scorecard.summary(s)}</section>
+  <section class="xp-able"><div class="sh"><div><h2>Computed scores</h2><div class="sub">By period and by domain.</div></div>${xpTools('')}</div>${Scorecard.summary(s, {noPeriod:true})}</section>
   ${footer()}
   </main>`;
 }
@@ -603,19 +604,21 @@ function referencePage(){
   let sn = 0;
   const body = DOMS.map(d => { const rs = BASE.filter(i => i.domain === d.id);
     return rs.map((i, ix) => `<tr><td class="c">${++sn}</td>${ix ? '' : `<td rowspan="${rs.length}" class="sc-area">${esc(rs[0].refDomain || d.name)}</td>`}
-      <td><b>${esc(i.refName || i.sheetName || i.name)}</b>${i.definition ? `<div style="margin-top:3px">${esc(i.definition)}</div>` : ''}${i.sheetName && i.name !== i.sheetName ? `<div class="sm">${esc(i.name)}</div>` : ''}<div class="sm">${i.rule[0] === 'context' ? 'Context · not rated' : `${i.rule[0] === 'lower' ? 'Lower is better' : 'Higher is better'} · band ${esc(i.band)}`}</div></td>
-      <td>${esc(i.refNum || i.numLabel || '—')}</td><td>${esc(i.refDen || i.denLabel || '—')}</td><td>${esc(i.refSrc ?? i.source ?? '')}</td><td>${esc(i.defType || '')}${i.refNote ? `<div class="sm">${esc(i.refNote)}</div>` : ''}</td></tr>`).join(''); }).join('');
+      <td><b>${esc(i.refName || i.sheetName || i.name)}</b></td><td>${esc(i.definition || '')}</td><td>${esc(i.refNum || i.numLabel || '')}</td><td>${esc(i.refDen || i.denLabel || '')}</td>
+      <td>${esc(i.refSrc ?? i.source ?? '')}</td><td>${esc(i.defType || '')}</td><td>${esc(i.refNote || '')}</td></tr>`).join(''); }).join('');
+  const RS = D.refSheet || {};
   const two = (rows, h1, h2) => `<div class="tblwrap"><table class="rf-tbl"><thead><tr><th>${h1}</th><th>${h2}</th></tr></thead><tbody>${rows.map(([a, b]) => `<tr><td style="font-weight:700;white-space:nowrap">${esc(a)}</td><td>${esc(b)}</td></tr>`).join('')}</tbody></table></div>`;
   return `<main id="pg-reference" hidden>
   ${header('Reference sheet', 'Domains, indicator definitions, key terms and synonyms', 'book',
     [`${BASE.length} indicators in ${DOMS.length} domains, from ${esc(D.source)}.`, `${BASE.filter(i => !i.source).length} indicators have no data source recorded in the workbook.`, 'Use “Download PDF” and choose “Save as PDF” as the printer.'])}
   <div class="rf-doc sc-print">
-  <div class="sh"><div><h2 class="rf-h1">Youth and Adolescent Health Scorecard: Indicator Definitions</h2><div class="sub">Adolescents and young people aged 10–24 · data period ${esc(D.period)} · ${esc(D.source)}</div></div>
+  <div class="sh"><div><h2 class="rf-h1">${esc(RS.title || 'Youth and Adolescent Health Scorecard: Indicator Definitions')}</h2><div class="sub">Adolescents and young people aged 10–24 · data period ${esc(D.period)} · ${esc(D.source)}</div></div>
     <div class="row-btns sc-noprint"><button class="btn-o" data-rf-pdf>${ico('list',16)} Download PDF</button></div></div>
   <section class="rf-sec"><h2>1. Introduction</h2>${R.intro.map(p => `<p>${esc(p)}</p>`).join('')}
     <p><b>Domains:</b> ${DOMS.map((d, ix) => `${ix + 1}. ${esc(d.name)} (${BASE.filter(i => i.domain === d.id).length})`).join(' · ')}</p></section>
   <section class="rf-sec"><h2>2. Indicators by domain</h2>
-    <div class="tblwrap"><table class="sc-tbl rf-tbl"><thead><tr><th class="c">S/N</th><th>Domain</th><th>Indicator &amp; definition</th><th>Numerator</th><th>Denominator</th><th>Source</th><th>Definition type &amp; note</th></tr></thead><tbody>${body}</tbody></table></div></section>
+    <div class="tblwrap"><table class="sc-tbl rf-tbl"><thead><tr><th class="c">S/N</th><th>Domain</th><th>Indicator</th><th>Definition</th><th>Numerator</th><th>Denominator</th><th>Source</th><th>Definition Type</th><th>Reference / Note</th></tr></thead><tbody>${body}</tbody></table></div>
+    ${(RS.key || []).length ? `<h3 style="margin:16px 0 8px">Key</h3>${two(RS.key, 'Definition Type', 'Meaning')}` : ''}</section>
   <section class="rf-sec"><h2>3. Key definitions</h2>${two(R.definitions, 'Term', 'Definition')}</section>
   <section class="rf-sec"><h2>4. Synonyms</h2><p class="sub">Different wordings used in the source data for the same thing.</p>${two(R.synonyms, 'Term used here', 'Also written as')}
     <h3 style="margin:16px 0 8px">Abbreviations</h3>${two(R.abbreviations, 'Abbreviation', 'Meaning')}</section>
