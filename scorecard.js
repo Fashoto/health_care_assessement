@@ -46,13 +46,13 @@
     return `<div class="sc-legend"><span class="sm" style="font-weight:700">Score matrix</span>${['green', 'amber', 'red', 'none'].map(k => `<span><span class="sc-sw" style="${cellStyle(k)}">${COL[k].label}</span>${t[k]}</span>`).join('')}</div>`;
   }
   const scoreKey = (s, v) => v == null ? null : v >= s.bands.green ? 'green' : v >= s.bands.amber ? 'amber' : 'red';
-  function summary(s){
+  function summary(s, opt){
     if (!s.years.length) return '<span class="sub">Add a period to compute the scorecard.</span>';
     const ly = s.years.at(-1);
     const cell = st => `<td class="c" style="${st.score == null ? '' : cellStyle(scoreKey(s, st.score))};font-weight:700">${st.score == null ? '—' : st.score}</td>`;
     return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(320px,1fr))">
-    <div class="tblwrap"><table style="min-width:0"><thead><tr><th>Period</th><th class="c">Green</th><th class="c">Amber</th><th class="c">Red</th><th class="c">No info</th><th class="c">Score /100</th></tr></thead><tbody>
-    ${s.years.map(y => { const st = stats(s, s.rows, y); return `<tr><td style="font-weight:600">${esc(y)}</td><td class="c">${st.green}</td><td class="c">${st.amber}</td><td class="c">${st.red}</td><td class="c">${st.none + st.check}</td>${cell(st)}</tr>`; }).join('')}</tbody></table></div>
+    ${opt && opt.noPeriod ? '' : `<div class="tblwrap"><table style="min-width:0"><thead><tr><th>Period</th><th class="c">Green</th><th class="c">Amber</th><th class="c">Red</th><th class="c">No info</th><th class="c">Score /100</th></tr></thead><tbody>
+    ${s.years.map(y => { const st = stats(s, s.rows, y); return `<tr><td style="font-weight:600">${esc(y)}</td><td class="c">${st.green}</td><td class="c">${st.amber}</td><td class="c">${st.red}</td><td class="c">${st.none + st.check}</td>${cell(st)}</tr>`; }).join('')}</tbody></table></div>`}
     <div class="tblwrap"><table style="min-width:0"><thead><tr><th>Domain · ${esc(ly)}</th><th class="c">Rated</th><th class="c">Green</th><th class="c">Amber</th><th class="c">Red</th><th class="c">Score /100</th></tr></thead><tbody>
     ${areas(s).map(a => { const st = stats(s, inArea(s, a), ly); return `<tr><td style="font-weight:600">${esc(a.label)}</td><td class="c">${st.rated}</td><td class="c">${st.green}</td><td class="c">${st.amber}</td><td class="c">${st.red}</td>${cell(st)}</tr>`; }).join('')}</tbody></table></div></div>
     <div class="sub" style="margin-top:8px">Score = rated indicators averaged with Green = 100, Amber = 50, Red = 0. Counts and context percentages are shown but not rated; blank cells and values above 100% count as no information.</div>`;

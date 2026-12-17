@@ -289,6 +289,20 @@ def read_reference(wb, indicators):
         i.update(refDomain=dom_ref[0], refName=clean(r[1]), refSrc=clean(r[5]), definition=clean(r[2]), refNum=clean(r[3]), refDen=clean(r[4]), defType=clean(r[6]), refNote=clean(r[7]))
 
 
+def read_reference_meta(wb):
+    """Title and KEY (definition types) of the 'Reference Sheet' tab."""
+    if "Reference Sheet" not in wb.sheetnames:
+        return None
+    ws, key, on = wb["Reference Sheet"], [], False
+    for r in ws.iter_rows(values_only=True):
+        a, b = clean(r[0]) if r else None, clean(r[1]) if len(r) > 1 else None
+        if a == "KEY":
+            on = True
+        elif on and a and b:
+            key.append([a, b])
+    return {"title": clean(ws.cell(1, 1).value), "key": key}
+
+
 # Definitions supplied where the workbook's Reference Sheet only has a placeholder (agreed with the scorecard owner).
 DEF_FILL = {"d1-9": ("Percentage of adolescents tested for hepatitis C (anti-HCV antibody) who tested positive.",
                      "WHO guidelines on hepatitis B and C testing. Lower is better.")}
@@ -445,6 +459,7 @@ def main():
     }
     data["scorecard"] = build_scorecard(indicators, names)
     data["scSheet"] = SCSHEET[0]
+    data["refSheet"] = read_reference_meta(wb)
     js = "window.SCORECARD = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n"
     (ROOT / "data.js").write_text(js, encoding="utf-8")
     print(f"Wrote data.js: {len(indicators)} indicators, {len(hpv)} LGAs, {len(js)//1024} KB")
